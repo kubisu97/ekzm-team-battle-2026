@@ -387,6 +387,15 @@ body.fullgame .game-iai:not(.spec-iai), body.fullgame .game-tap, body.fullgame .
 .q-choice.dim { opacity: .3; }
 .q-mark { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: rgba(255, 255, 255, .85); color: var(--navy); font-family: var(--en); font-weight: 700; }
 .q-wait { text-align: center; padding: 22px 6px; }
+/* クイズの相談ルール（早押し＝禁止 / チーム対抗＝OK） */
+.q-rule { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.6; border: 1.5px solid; }
+.q-rule.ng { background: #fff6f4; border-color: rgba(200, 16, 46, .35); color: var(--navy); }
+.q-rule.ng b { color: var(--ng); }
+.q-rule.ok { background: #effaf3; border-color: rgba(15, 138, 74, .4); color: var(--navy); }
+.q-rule.ok b { color: var(--ok); }
+.game-intro .q-rule { margin-top: 8px; }
+.tq-pts { margin: 2px 0 0; font-size: 15px; }
+.tq-pts b { font-family: var(--en); font-size: 22px; }
 .q-answered { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
 .q-answered > span:first-child { margin-right: 4px; white-space: nowrap; }
 .ans-chip { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; border: 1.5px solid var(--navy); color: var(--navy); font-family: var(--en); font-weight: 700; opacity: .4; background: var(--white); }
@@ -443,8 +452,9 @@ body.fullgame .game-iai:not(.spec-iai), body.fullgame .game-tap, body.fullgame .
 .tab.on { background: var(--navy); color: #fff; }
 .rep-pick { display: grid; gap: 8px; }
 .rp-row { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; }
-.qpick { margin: 0; padding-left: 20px; max-height: 260px; overflow: auto; font-size: 14px; }
+.qpick { margin: 0; padding-left: 0; list-style: none; max-height: 320px; overflow: auto; font-size: 14px; }
 .qpick li { margin: 4px 0; }
+.qp-no { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-right: 4px; border-radius: 10px; background: var(--navy); color: #fff; font-family: var(--en); font-size: 12px; line-height: 1; vertical-align: 1px; }
 .mon { list-style: none; margin: 0 0 8px; padding: 0; }
 .mon li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .mon li b { flex: 1; min-width: 80px; }
