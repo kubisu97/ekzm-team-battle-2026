@@ -1,4 +1,4 @@
-// 説明スライド（司会者のボタンで全員のスマホに同時表示）と、Web制作クイズの解説表示の試験
+// 説明スライド（司会者のボタンで全員のスマホに同時表示）と、忘年会クイズの解説表示の試験
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const BASE = 'http://localhost:8080';
@@ -38,11 +38,11 @@ const explainText = p => p.evaluate(() => document.querySelector('#explain')?.in
   await admin.fill('#em', 'a@a'); await admin.fill('#pw', 'mock'); await admin.click('#loginForm button');
   await admin.waitForSelector('.tabs');
 
-  // Web制作クイズを登録
+  // 忘年会クイズを登録
   await admin.click('[data-tab="quiz"]');
   await admin.click('[data-act="sampleQuiz"]'); await sleep(400);
   const bank = await get('quizBank');
-  check(Object.keys(bank || {}).length === 10 && !!bank.w01?.note && Object.keys(bank.w10?.choices || {}).length === 4, 'Web制作クイズ10問（解説つき）が登録される');
+  check(Object.keys(bank || {}).length === 10 && !!bank.w01?.note && Object.keys(bank.w10?.choices || {}).length === 4, '忘年会クイズ10問（Web制作は解説つき）が登録される');
   await admin.click('[data-act="sampleQuiz"]'); await sleep(400); // 2回目は入れ替え（確認ダイアログ→OK）
   check(Object.keys(await get('quizBank')).length === 10, '入れ替えても10問のまま（重複しない）');
   await shot(admin, 'X0-admin-quiz');
@@ -130,7 +130,8 @@ const explainText = p => p.evaluate(() => document.querySelector('#explain')?.in
   check(!(await get('state/explain')), '次のゲームへ進むと説明は残らない');
   const gtxt = await admin.textContent('.explain-ctl');
   check(gtxt.includes('早押しクイズ') && !gtxt.includes('大会の説明を始める'), '2ゲーム目以降はそのゲームの説明ボタンが主');
-  await admin.click('[data-act="autoQuiz"]'); await sleep(300);
+  // 解説つきの問題（Web制作 w01〜）が1問目に来るよう、順番を決めて選ぶ（エクザム関連は解説なし）
+  for (let i = 1; i <= 7; i++) { await admin.click(`.qp[value="w0${i}"]`); await sleep(120); }
   for (const t of TEAMS) await P[t].p.evaluate(() => document.querySelector('#pickBtn')?.click());
   await sleep(500);
   await admin.click('[data-act="announce"]'); await sleep(500);
