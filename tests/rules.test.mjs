@@ -163,3 +163,18 @@ test('クイズ：10問目（q9）まで回答できる', () => {
   ok(w('u1', { 'prog/run2b/u1/g9': true }), '表示フラグ g9');
   ok(w('u1', { 'subs/run2b/u1/q9': { v: 3000, c: 1, at: TS }, 'prog/run2b/u1/q9': true }), '第10問に回答');
 });
+
+test('チーム対抗クイズ（tquiz）：出題中の問題だけ回答可能・30秒（30000ms）の回答も記録できる', () => {
+  ok(w(ADMIN, { state: { round: 5, game: 'tquiz', phase: 'running', mult: 1, runId: 'run5', reps: { A: 'u1', B: 'u3' }, repOf: { u1: 'A', u3: 'B' }, startAt: Date.now(), quiz: { total: 5, idx: -1, open: false }, updatedAt: TS } }), 'チーム対抗クイズ開始');
+  ng(w('u1', { 'subs/run5/u1/q0': { v: 1000, c: 1, at: TS } }), '出題前は回答不可');
+  ok(w(ADMIN, { 'state/quiz': { total: 5, idx: 0, key: 'q0', open: true, at: Date.now(), q: { text: 'Q', choices: ['a', 'b', 'c', 'd'] } } }), '第1問');
+  ng(w('u1', { 'subs/run5/u1/res': { v: 1000, at: TS } }), 'チーム対抗クイズで res 不可');
+  ng(w('u1', { 'subs/run5/u1/q1': { v: 1000, c: 1, at: TS } }), '次の問題には回答不可');
+  ng(w('u2', { 'subs/run5/u2/q0': { v: 1000, c: 1, at: TS } }), '代表者以外（相談するメンバー）は回答できない');
+  ok(w('u1', { 'prog/run5/u1/g0': true }), '表示フラグ');
+  ok(w('u1', { 'subs/run5/u1/q0': { v: 28500, c: 3, at: TS }, 'prog/run5/u1/q0': true }), '相談して28.5秒で回答');
+  ng(w('u1', { 'subs/run5/u1/q0': { v: 900, c: 1, at: TS } }), '回答の変更不可');
+  ok(w('u3', { 'subs/run5/u3/q0': { v: 30000, c: -1, at: TS }, 'prog/run5/u3/q0': true }), '時間切れ（30秒・無回答）');
+  ok(w(ADMIN, { 'state/quiz/open': false, 'state/quiz/reveal': 3 }), '正解発表');
+  ng(w('u1', { 'subs/run5/u1/q1': { v: 1000, c: 2, at: TS } }), '締切後は回答不可');
+});
