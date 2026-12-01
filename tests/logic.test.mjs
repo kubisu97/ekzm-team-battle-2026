@@ -109,3 +109,40 @@ test('数字タッチ：ゴールした人は速い順、時間切れは押せ�
   assert.equal(L.touchBoard('x').join(), L.touchBoard('x').join(), '同じ runId なら同じ並び');
   assert.deepEqual([...L.touchBoard('x')].sort((p, q) => p - q), Array.from({ length: 16 }, (_, i) => i + 1));
 });
+
+test('チーム対抗クイズ：得点は「正解数 × 1問あたりの点」（順位は関係なし）、失格は0点', () => {
+  const answers = [0, 2, 1, 3, 0];
+  const subs = {
+    a: { q0: { v: 9000, c: 0 }, q1: { v: 20000, c: 2 }, q2: { v: 5000, c: 1 }, q3: { v: 5000, c: 3 }, q4: { v: 5000, c: 0 } }, // 5問
+    b: { q0: { v: 1000, c: 0 }, q1: { v: 1000, c: 2 }, q2: { v: 1000, c: 3 } },                                            // 2問
+    c: { q0: { v: 2000, c: 0 }, q1: { v: 9000, c: 2 }, q2: { v: 9000, c: 0 } },                                            // 2問（遅い）
+    d: { q0: { v: 30000, c: -1 } },                                                                                         // 0問
+    e: {},
+  };
+  const rows = L.buildRows('tquiz', reps, members, subs, { answers, quizTotal: 5 });
+  const r = L.rankRows('tquiz', rows, 1, {}, { tquizPts: 30 });
+  assert.equal(r.A.pts, 150); assert.equal(r.B.pts, 60); assert.equal(r.C.pts, 60); assert.equal(r.D.pts, 0); assert.equal(r.E.pts, 0);
+  assert.equal(r.A.rank, 1); assert.equal(r.B.rank, 2); assert.equal(r.C.rank, 2); assert.equal(r.D.rank, 4); // 順位は表示用（正解数だけ。同数は同順位）
+  assert.doesNotMatch(r.B.detail, /秒/);
+  const r2 = L.rankRows('tquiz', rows, 1, { A: 'dq', B: '5' }, { tquizPts: 50 });
+  assert.equal(r2.A.pts, 0); assert.equal(r2.B.pts, 100, '順位を変えても得点は正解数で決まる');
+  assert.equal(L.rankRows('tquiz', rows, 1, {}, {}).A.pts, 5 * L.TQUIZ_PTS_DEFAULT, '未設定はデフォルト点');
+  assert.equal(L.rankRows('tquiz', rows, 1, {}, { tquizPts: 7 }).A.pts, 5 * L.TQUIZ_PTS_DEFAULT, '選択肢にない点数はデフォルトに戻す');
+  assert.equal(L.tquizPtsOf({ tquizPts: 40 }), 40); assert.equal(L.tquizPtsOf({}), L.TQUIZ_PTS_DEFAULT); assert.equal(L.tquizPtsOf(null), L.TQUIZ_PTS_DEFAULT);
+});
+
+test('5ゲーム構成：最後はチーム対抗クイズ、倍率はすべて1倍、制限時間', () => {
+  assert.deepEqual(L.ROUND_GAMES, ['ten', 'quiz', 'touch', 'tap', 'tquiz']);
+  assert.equal(L.TOTAL_ROUNDS, L.ROUND_GAMES.length);
+  assert.deepEqual(L.DEFAULT_MULT, [1, 1, 1, 1, 1]);
+  assert.equal(L.quizLimitOf('quiz'), 15000); assert.equal(L.quizLimitOf('tquiz'), 30000);
+  assert.ok(L.isQuizGame('quiz') && L.isQuizGame('tquiz') && !L.isQuizGame('tap'));
+  for (const k of L.ROUND_GAMES) assert.ok(L.GAMES[k], k);
+  // 早押しクイズは相談禁止、チーム対抗クイズは相談OK
+  assert.match(L.GAMES.quiz.rule, /禁止/); assert.match(L.GAMES.tquiz.rule, /相談/);
+  // 代表者は前に出ない
+  const all = JSON.stringify([L.OVERVIEW, ...L.ROUND_GAMES.flatMap(k => [L.explainSlides(k, { phase: 'ready' }), L.explainSlides(k, { phase: 'lobby' })]), L.explainSlides('opening')]);
+  assert.doesNotMatch(all, /前へ|前に出/);
+  const tqSlides = L.explainSlides('tquiz', { tquizPts: 40 });
+  assert.ok(tqSlides.some(s => /40点/.test(s.title)), 'チーム対抗クイズの説明に1問あたりの点が出る');
+});
