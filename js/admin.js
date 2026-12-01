@@ -1,10 +1,10 @@
 // 管理者（司会者）画面
-import { createBackend, errMsg } from './db.js?v=10';
-import * as L from './logic.js?v=10';
-import { sfx, isMuted, setMuted, wantAwake } from './fx.js?v=10';
-import { addDummies, endRehearsalUpdate, createDriver, isDummy } from './rehearsal.js?v=10';
-import { $, $$, esc, tvars, teamBadge, toast, scoreboardHTML, rosterHTML, head, gameTag, ICON, detailHTML, explainSlideHTML, explainName } from './ui.js?v=10';
-import qrcode from './vendor/qrcode.mjs?v=10';
+import { createBackend, errMsg } from './db.js?v=11';
+import * as L from './logic.js?v=11';
+import { sfx, isMuted, setMuted, wantAwake } from './fx.js?v=11';
+import { addDummies, endRehearsalUpdate, createDriver, isDummy } from './rehearsal.js?v=11';
+import { $, $$, esc, tvars, teamBadge, toast, scoreboardHTML, rosterHTML, head, gameTag, ICON, detailHTML, explainSlideHTML, explainName } from './ui.js?v=11';
+import qrcode from './vendor/qrcode.mjs?v=11';
 
 const root = $('#admin');
 let be = null;
@@ -16,7 +16,7 @@ const D = {
 let runWatch = { runId: null, offs: [] };
 let tab = 'control';
 try { tab = sessionStorage.getItem('ekzm-admin-tab') || 'control'; } catch { /* noop */ }
-const draft = { quizCount: L.QUIZ_DEFAULT_COUNT, quizPick: [], overrides: {}, forRound: null };
+const draft = { quizCount: L.QUIZ_DEFAULT_COUNT, quizPick: [], overrides: {}, forRound: null, autoFor: null };
 let editRound = null;
 let rhDriver = null;
 let editQuizId = null;
@@ -28,25 +28,38 @@ const ADMIN_URL = new URL('admin.html', PLAYER_URL).href;
 
 // 忘年会クイズ（Web制作5問＋エクザム関連5問）
 // Web制作の正解・解説は公式情報で確認済み（出典は README に記載）。エクザム関連は社内の問題のため解説なし。
+// game：Web制作は GAME 02「早押しクイズ」、エクザム関連は GAME 05「チーム対抗クイズ」で出題する
 const WEB_QUIZ = [
   // ---- Web制作 ----
   { text: 'Webサイトで「404 Not Found」と表示されたとき、基本的に何を意味する？', choices: ['インターネットに接続できない', '指定されたページが見つからない', 'サーバーが混雑している', 'サイトがメンテナンス中'], answer: 1,
-    note: '404は指定されたリソースが見つからないことを示すHTTPステータスコード。' },
+    note: '404は指定されたリソースが見つからないことを示すHTTPステータスコード。', game: 'quiz' },
   { text: 'WebサイトのURLで「https」の「s」は何の略？', choices: ['System', 'Speed', 'Secure', 'Search'], answer: 2,
-    note: 'HTTPSはHypertext Transfer Protocol Secureの略。通信を暗号化して安全性を高める仕組み。' },
+    note: 'HTTPSはHypertext Transfer Protocol Secureの略。通信を暗号化して安全性を高める仕組み。', game: 'quiz' },
   { text: 'Webアクセシビリティで、画像のalt属性が主に担う役割は？', choices: ['画像の読み込みを速くする', '画像の色を自動補正する', '画像の代替テキストを指定する', '画像を検索結果の1位にする'], answer: 2,
-    note: 'alt属性は画像の代替テキストを指定するもので、スクリーンリーダーなどでも利用される。' },
+    note: 'alt属性は画像の代替テキストを指定するもので、スクリーンリーダーなどでも利用される。', game: 'quiz' },
   { text: 'Web制作で使われる「CSS」は何の略？', choices: ['Creative Style System', 'Cascading Style Sheets', 'Computer Style Software', 'Content Styling Service'], answer: 1,
-    note: 'Cascading Style Sheetsの略。文字色、配置、余白などWebページの見た目を指定するための言語。' },
+    note: 'Cascading Style Sheetsの略。文字色、配置、余白などWebページの見た目を指定するための言語。', game: 'quiz' },
   { text: 'Google アナリティクス 4（GA4）で、ユーザーの操作や行動を計測する基本単位は？', choices: ['セッション', 'ページ', 'イベント', 'コンバージョン'], answer: 2,
-    note: 'GA4はイベントベースの計測モデルを採用。ページ表示やクリックなどをイベントとして計測する。' },
+    note: 'GA4はイベントベースの計測モデルを採用。ページ表示やクリックなどをイベントとして計測する。', game: 'quiz' },
   // ---- エクザム関連 ----
-  { text: 'Pちゃんのモチーフとなっているのはどれ', choices: ['ペンギン', '九官鳥', 'カラス', '水鳥'], answer: 3, note: '' },
-  { text: 'エクザムの前身の事業は何？', choices: ['呉服店', 'タクシー会社', 'ガソリンスタンド', '看板製作会社'], answer: 2, note: '' },
-  { text: '日下部さんの席の左の人の、後ろの人の、左の人の、右の人の、向かいの人の、左の人は誰？', choices: ['小筆さん', '栗栖さん', '松清さん', '池田さん'], answer: 0, note: '' },
-  { text: '2Fモニター裏の部屋にある小さなキャビネットにはある人物の写真が貼られています。誰でしょうか。', choices: ['浜崎あゆみ', 'えびちゃん', '森さん', 'タッキー'], answer: 1, note: '' },
-  { text: '1Fの応接室は昔は何として利用されていた？', choices: ['喫茶店', 'お弁当屋さん', '不動産事務所', '印刷工房'], answer: 0, note: '' },
+  { text: 'Pちゃんのモチーフとなっているのはどれ', choices: ['ペンギン', '九官鳥', 'カラス', '水鳥'], answer: 3, note: '', game: 'tquiz' },
+  { text: 'エクザムの前身の事業は何？', choices: ['呉服店', 'タクシー会社', 'ガソリンスタンド', '看板製作会社'], answer: 2, note: '', game: 'tquiz' },
+  { text: '日下部さんの席の左の人の、後ろの人の、左の人の、右の人の、向かいの人の、左の人は誰？', choices: ['小筆さん', '栗栖さん', '松清さん', '池田さん'], answer: 0, note: '', game: 'tquiz' },
+  { text: '2Fモニター裏の部屋にある小さなキャビネットにはある人物の写真が貼られています。誰でしょうか。', choices: ['浜崎あゆみ', 'えびちゃん', '森さん', 'タッキー'], answer: 1, note: '', game: 'tquiz' },
+  { text: '1Fの応接室は昔は何として利用されていた？', choices: ['喫茶店', 'お弁当屋さん', '不動産事務所', '印刷工房'], answer: 0, note: '', game: 'tquiz' },
 ];
+
+/** 問題をどのゲームで出すか（'quiz'|'tquiz'|null=どちらでも）。古い登録データは問題文で判定する */
+const quizGameOf = q => (L.isQuizGame(q?.game) ? q.game : (WEB_QUIZ.find(x => x.text === q?.text)?.game || null));
+const QUIZ_FOR_LABEL = { quiz: 'GAME 02 早押し', tquiz: 'GAME 05 チーム対抗' };
+/** そのゲームのおすすめの問題（そのゲーム用の未使用 → どちらでもの未使用 → そのゲーム用の使用済み の順、登録順） */
+function recommendQuiz(game, count) {
+  const all = Object.entries(D.quizBank || {}).sort(([a], [b]) => a.localeCompare(b));
+  const mine = all.filter(([, q]) => quizGameOf(q) === game);
+  const free = all.filter(([, q]) => !quizGameOf(q));
+  const order = [...mine.filter(([, q]) => !q.used), ...free.filter(([, q]) => !q.used), ...mine.filter(([, q]) => q.used), ...free.filter(([, q]) => q.used)];
+  return order.map(([id]) => id).slice(0, count);
+}
 
 // ---------- 起動 ----------
 
@@ -170,7 +183,7 @@ function render() {
   root.innerHTML = `
     <section class="card status-card">
       <div class="status-row">
-        <span class="chip big">GAME ${st.round}/4</span>
+        <span class="chip big">GAME ${st.round}/${L.TOTAL_ROUNDS}</span>
         <span class="chip phase ph-${st.phase}">${esc(L.PHASE_LABEL[st.phase] || st.phase)}</span>
         <span class="chip">${L.GAMES[st.game]?.icon || ''} ${esc(L.GAMES[st.game]?.title || '')}${Number(st.mult) > 1 ? ' ×' + st.mult : ''}</span>
         <span class="chip">参加 ${nMembers}人・接続 ${nOnline}</span>
@@ -266,7 +279,7 @@ function explainCard(st) {
   if (!L.EXPLAIN_PHASES.includes(st.phase)) return '';
   const ex = st.explain;
   const g = L.GAMES[st.game];
-  const opts = { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config) };
+  const opts = { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config), tquizPts: L.tquizPtsOf(D.config) };
   if (!ex?.key) {
     const first = st.round === 1 && st.phase === 'lobby';
     const nOpen = L.explainSlides('opening', opts).length;
@@ -322,8 +335,16 @@ function validPick(t) {
 function lobbyPanel(st) {
   const g = st.game || L.ROUND_GAMES[st.round - 1];
   const mult = Number(st.mult) || 1;
-  const bank = Object.entries(D.quizBank || {});
-  const pickedOk = g !== 'quiz' || draft.quizPick.filter(id => D.quizBank?.[id]).length === Number(draft.quizCount);
+  const bank = Object.entries(D.quizBank || {}).sort(([a], [b]) => a.localeCompare(b));
+  // クイズのゲームに来たら、そのゲーム用の問題を自動で選んでおく（司会者は確認するだけ）
+  if (L.isQuizGame(g) && draft.autoFor !== st.round + ':' + g && bank.length) {
+    draft.autoFor = st.round + ':' + g;
+    draft.quizPick = recommendQuiz(g, draft.quizCount);
+  }
+  const pickedOk = !L.isQuizGame(g) || draft.quizPick.filter(id => D.quizBank?.[id]).length === Number(draft.quizCount);
+  const bankMine = bank.filter(([, q]) => !quizGameOf(q) || quizGameOf(q) === g);
+  const bankOther = bank.filter(([, q]) => quizGameOf(q) && quizGameOf(q) !== g);
+  const qpRow = ([id, q]) => `<li><label><input type="checkbox" class="qp" value="${id}" ${draft.quizPick.includes(id) ? 'checked' : ''}> ${draft.quizPick.includes(id) ? `<b class="qp-no">${draft.quizPick.indexOf(id) + 1}</b>` : ''}${esc(q.text)} ${q.used ? '<small class="played">使用済</small>' : ''}</label></li>`;
   const teamsWithMembers = L.TEAMS.filter(t => membersOf(t).length);
   const decided = teamsWithMembers.filter(t => validPick(t));
   const allDecided = teamsWithMembers.length > 0 && decided.length === teamsWithMembers.length;
@@ -333,15 +354,19 @@ function lobbyPanel(st) {
     <p class="step-desc">ここで選んだゲームと遊び方が、参加者のスマホの待機画面にすぐ表示されます。通常は変更不要です。</p>
     <div class="grid2">
       <label class="lbl">ゲーム<select class="input" id="gameSel">${L.ROUND_GAMES.map(k => `<option value="${k}" ${g === k ? 'selected' : ''}>${L.GAMES[k].icon} ${L.GAMES[k].title}</option>`).join('')}</select></label>
-      <label class="lbl">得点倍率<select class="input" id="multSel"><option value="1" ${mult === 1 ? 'selected' : ''}>×1</option><option value="2" ${mult === 2 ? 'selected' : ''}>×2（最終ゲーム）</option></select></label>
+      <label class="lbl">得点倍率<select class="input" id="multSel"><option value="1" ${mult === 1 ? 'selected' : ''}>×1</option><option value="2" ${mult === 2 ? 'selected' : ''}>×2</option></select></label>
     </div>
     <p class="note">${esc(L.GAMES[g].rule)}</p>
-    ${g === 'quiz' ? `
+    ${g === 'tquiz' ? `<label class="lbl">正解1問あたりの得点<select class="input tqPtsSel">${L.TQUIZ_PTS_OPTIONS.map(n => `<option value="${n}" ${n === L.tquizPtsOf(D.config) ? 'selected' : ''}>${n}点</option>`).join('')}</select></label>
+      <p class="fine">今の設定：全${draft.quizCount}問正解で ${L.tquizPtsOf(D.config) * draft.quizCount * mult}点。説明スライドにもこの点数が出ます。</p>` : ''}
+    ${L.isQuizGame(g) ? `
       <div class="card-head"><h3>出題する問題</h3>
         <span class="row"><select class="input input-sm" id="qCount">${Array.from({ length: L.QUIZ_MAX_COUNT }, (_, i) => `<option ${Number(draft.quizCount) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>問
-        <button class="btn btn-sm" data-act="autoQuiz">未使用からランダムに選ぶ</button></span></div>
-      ${bank.length ? `<ol class="qpick">${bank.map(([id, q]) => `<li><label><input type="checkbox" class="qp" value="${id}" ${draft.quizPick.includes(id) ? 'checked' : ''}> ${esc(q.text)} ${q.used ? '<small class="played">使用済</small>' : ''}</label></li>`).join('')}</ol>` : '<p class="note warn">問題がありません。「クイズ」タブで問題を登録してください。</p>'}
-      <p class="muted">選択中：${draft.quizPick.filter(id => D.quizBank?.[id]).length} / ${draft.quizCount}問（選んだ順に出題）</p>` : ''}
+        <button class="btn btn-sm" data-act="autoQuiz">おすすめに戻す</button></span></div>
+      <p class="fine">このゲーム用（${g === 'tquiz' ? 'エクザム関連' : 'Web制作'}）の未使用の問題を、登録順に自動で選んであります。番号の順に出題します。</p>
+      ${bankMine.length ? `<ol class="qpick">${bankMine.map(qpRow).join('')}</ol>` : '<p class="note warn">このゲーム用の問題がありません。「クイズ」タブで問題を登録してください。</p>'}
+      ${bankOther.length ? `<details class="more"><summary>ほかのゲーム用の問題（${bankOther.length}問）</summary><ol class="qpick">${bankOther.map(qpRow).join('')}</ol></details>` : ''}
+      <p class="muted">選択中：${draft.quizPick.filter(id => D.quizBank?.[id]).length} / ${draft.quizCount}問</p>` : ''}
   </section>
   <section class="card">
     ${head('Step 2', '代表者がそろうのを待つ', `<span class="chip ${allDecided ? 'ok' : 'warn'}">${decided.length}/${teamsWithMembers.length} チーム決定</span>`)}
@@ -382,9 +407,9 @@ function readyPanel(st) {
   const okN = Object.values(reps).filter(u => D.prog?.[u]?.ok).length;
   return `<section class="card">
     ${head('Step 3', '代表者を呼び出してスタート', `<span class="chip">準備OK ${okN}/${Object.keys(reps).length}</span>`)}
-    <p class="step-desc">${gameTag(st.game)}${esc(L.GAMES[st.game].title)}${Number(st.mult) > 1 ? '（得点2倍）' : ''}。全員のスマホに代表者と遊び方が表示されています。代表者が「準備OK」を押すと下に表示されます。</p>
+    <p class="step-desc">${gameTag(st.game)}${esc(L.GAMES[st.game].title)}${Number(st.mult) > 1 ? `（得点${st.mult}倍）` : ''}。全員のスマホに代表者と遊び方が表示されています。代表者は席のままで、「準備OK」を押すと下に表示されます。</p>
     ${repMonitor(st, u => (D.prog?.[u]?.ok ? '<span class="ok">準備OK</span>' : '<span class="muted">未確認</span>'), false)}
-    ${mcHTML([`各チームの代表は、${repNames(st)}です！`, '代表の方は前へどうぞ。スマホの「準備OK」を押して、合図を待ってください。', L.GAMES[st.game].mcGo], 'スタートを押すと、全員のスマホで同時に3秒のカウントダウンが始まります。')}
+    ${mcHTML([`各チームの代表は、${repNames(st)}です！`, '代表の方は席のままでOKです。スマホの「準備OK」を押して、合図を待ってください。', st.game === 'quiz' ? 'このゲームは、チームのメンバーに聞くのは禁止です。代表者が1人で答えてください！' : st.game === 'tquiz' ? 'このゲームは、チームで相談してOK！ 決まった答えを代表者がタップしてください。' : '', L.GAMES[st.game].mcGo], 'スタートを押すと、全員のスマホで同時に3秒のカウントダウンが始まります。')}
     <button class="btn btn-go btn-xl" data-act="start">ゲームスタート <span class="arr">→</span></button>
     <button class="btn btn-ghost" data-act="backLobby">代表者を選び直す</button>
   </section>`;
@@ -405,18 +430,19 @@ function runningPanel(st) {
   const q = st.quiz || {};
   let quizCtl = '';
   let allDone;
-  if (st.game === 'quiz') {
+  if (L.isQuizGame(st.game)) {
+    const limit = L.quizLimitOf(st.game);
     const total = Number(q.total) || 0;
     const idx = Number.isFinite(Number(q.idx)) ? Number(q.idx) : -1;
     const answered = q.key ? repIds.filter(u => D.prog?.[u]?.[q.key]).length : 0;
-    const leftMs = q.key && q.open ? Math.max(0, Number(q.at) + L.QUIZ_LIMIT - be.serverNow()) : 0;
+    const leftMs = q.key && q.open ? Math.max(0, Number(q.at) + limit - be.serverNow()) : 0;
     const cur = L.arr(D.quizRun)[idx];
     const next = idx + 1;
     quizCtl = `<div class="quiz-ctl">
       ${q.key ? `<div class="qc-now"><span class="chip">第${idx + 1}問 / ${total}</span> <b>${esc(cur?.text || q.q?.text || '')}</b>
         <ol class="qc-choices">${L.arr(q.q?.choices).map((c, k) => `<li class="${cur && Number(cur.answer) === k ? 'ans' : ''}">${'ABCD'[k]}. ${esc(c)}${cur && Number(cur.answer) === k ? ' ← 正解' : ''}</li>`).join('')}</ol>
         <p>回答 <b>${answered}</b>/${repIds.length}　${q.open ? `残り <b>${Math.ceil(leftMs / 1000)}</b>秒` : '締め切り済み'}</p></div>` : '<p class="muted">まだ出題していません。下のボタンで第1問を出題します。</p>'}
-      ${q.open ? mcHTML([`第${idx + 1}問！ ${cur?.text || ''}`, '15秒以内に答えてください！'], '全員が回答するか15秒たったら「正解を発表」。正解は参加者の画面で枠囲みされます。') : ''}
+      ${q.open ? mcHTML([`第${idx + 1}問！ ${cur?.text || ''}`, st.game === 'tquiz' ? `チームで相談して、${limit / 1000}秒以内に答えてください！` : `${limit / 1000}秒以内に答えてください！ チームの人は教えちゃダメですよ。`], `全員が回答するか${limit / 1000}秒たったら「正解を発表」。正解は参加者の画面で枠囲みされます。`) : ''}
       ${q.key && !q.open ? mcHTML([`正解は「${'ABCD'[Number(cur?.answer)] || ''}. ${L.arr(cur?.choices)[Number(cur?.answer)] || ''}」でした！`, cur?.note || ''], (cur?.note ? '解説は全員のスマホにも出ています。' : '') + (next < total ? '次の問題へ進みます。' : '全問終わりました。下の「ゲーム終了・集計へ」を押します。')) : ''}
       ${q.open ? `<button class="btn btn-gold btn-xl" data-act="quizReveal">正解を発表（締め切り）</button>` : ''}
       ${!q.open && next < total ? `<button class="btn btn-go btn-xl" data-act="quizNext">第${next + 1}問を出題 <span class="arr">→</span></button>` : ''}
@@ -430,11 +456,11 @@ function runningPanel(st) {
   const elapsed = Math.max(0, be.serverNow() - Number(st.startAt));
   return `<section class="card">
     ${head('Step 4', '対戦中・実況モニター', `<span class="chip">${counting ? 'カウントダウン中' : `LIVE ${(elapsed / 1000).toFixed(1)}秒`}</span>`)}
-    <p class="step-desc">${st.game === 'quiz' ? '1問ずつ「出題」→「正解を発表」を繰り返します。' : '代表者全員が「完了」になったら、下の「ゲーム終了・集計へ」を押します。'}<b>記録はこの画面（司会）にだけ</b>表示されています。参加者には結果発表まで見えません。</p>
+    <p class="step-desc">${L.isQuizGame(st.game) ? '1問ずつ「出題」→「正解を発表」を繰り返します。' : '代表者全員が「完了」になったら、下の「ゲーム終了・集計へ」を押します。'}<b>記録はこの画面（司会）にだけ</b>表示されています。参加者には結果発表まで見えません。</p>
     ${repMonitor(st, statusFn, true)}
-    <p class="fine">「再挑戦を許可」：通信切れや誤操作のとき、その代表者の今回の記録を消してもう一度挑戦させます${st.game === 'quiz' ? '（クイズは表示中の問題のみ）' : ''}。</p>
+    <p class="fine">「再挑戦を許可」：通信切れや誤操作のとき、その代表者の今回の記録を消してもう一度挑戦させます${L.isQuizGame(st.game) ? '（クイズは表示中の問題のみ）' : ''}。</p>
     ${quizCtl}
-    ${st.game !== 'quiz' ? mcHTML([allDone ? '全員終了！ 集計に入ります。' : 'がんばれー！'], allDone ? '全員の記録が届きました。' : '「完了」になっていない代表者がいる間は、そのまま見守ります。') : ''}
+    ${!L.isQuizGame(st.game) ? mcHTML([allDone ? '全員終了！ 集計に入ります。' : 'がんばれー！'], allDone ? '全員の記録が届きました。' : '「完了」になっていない代表者がいる間は、そのまま見守ります。') : ''}
     <button class="btn ${allDone ? 'btn-primary' : 'btn-ghost'} btn-xl" data-act="finish">ゲーム終了・集計へ <span class="arr">→</span></button>
   </section>`;
 }
@@ -445,7 +471,7 @@ function liveStatus(st, u) {
   const res = D.subs?.[u]?.res;
   const sec = ms => (Number(ms) / 1000).toFixed(2);
   const elapsed = Math.max(0, be.serverNow() - Number(st.startAt));
-  if (st.game === 'quiz') {
+  if (L.isQuizGame(st.game)) {
     const q = st.quiz || {};
     const n = Number(q.total) || 0;
     const answers = L.arr(D.quizRun).map(x => Number(x.answer));
@@ -485,29 +511,31 @@ function liveStatus(st, u) {
 function computePreview(st) {
   const answers = L.arr(D.quizRun).map(q => Number(q.answer));
   const rows = L.buildRows(st.game, st.reps || {}, D.members, D.subs, { answers, quizTotal: Number(st.quiz?.total) || answers.length });
-  return L.rankRows(st.game, rows, Number(st.mult) || 1, draft.overrides);
+  return L.rankRows(st.game, rows, Number(st.mult) || 1, draft.overrides, { tquizPts: L.tquizPtsOf(D.config) });
 }
 
 function judgingPanel(st) {
   const ranked = computePreview(st);
   const list = L.orderRows(ranked);
+  const tq = st.game === 'tquiz';
+  const per = L.tquizPtsOf(D.config) * (Number(st.mult) || 1);
   return `<section class="card">
     ${head('Step 5', '集計結果を確認', '<span class="chip warn">参加者にはまだ非公開</span>')}
-    <p class="step-desc">自動で順位と得点を計算しました。通信トラブルなどで直したいときだけ「修正」で順位を変えられます。問題なければ「結果発表」へ。</p>
+    <p class="step-desc">${tq ? `正解1問ごとに${per}点で得点を計算しました（順位は表示用）。` : '自動で順位と得点を計算しました。'}通信トラブルなどで直したいときだけ「修正」を使います。問題なければ「結果発表」へ。</p>
     <ul class="jlist">
     ${list.map(r => `<li class="jrow" style="${tvars(r.team)}">
       <span class="rk">${r.rank ?? '—'}<small>${r.rank ? '位' : ''}</small></span>
       <span class="jwho">${teamBadge(r.team)}<span>${esc(r.name)}</span>${r.manual ? '<small class="warn">修正</small>' : ''}</span>
       <b class="jpts">${r.pts}<small>pt</small></b>
       <span class="jdet">${detailHTML(r.detail)}</span>
-      <label class="jovr">順位の修正
+      <label class="jovr">${tq ? '修正' : '順位の修正'}
         <select class="input input-sm ovr" data-team="${r.team}">
-          <option value="auto" ${!draft.overrides[r.team] || draft.overrides[r.team] === 'auto' ? 'selected' : ''}>自動（${r.autoRank ? r.autoRank + '位' : '—'}）</option>
-          ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${draft.overrides[r.team] === String(n) ? 'selected' : ''}>${n}位にする</option>`).join('')}
+          <option value="auto" ${!draft.overrides[r.team] || draft.overrides[r.team] === 'auto' ? 'selected' : ''}>自動（${tq ? `${r.metric?.correct ?? 0}問正解` : r.autoRank ? r.autoRank + '位' : '—'}）</option>
+          ${tq ? '' : [1, 2, 3, 4, 5].map(n => `<option value="${n}" ${draft.overrides[r.team] === String(n) ? 'selected' : ''}>${n}位にする</option>`).join('')}
           <option value="dq" ${draft.overrides[r.team] === 'dq' ? 'selected' : ''}>失格（0点）</option></select></label>
     </li>`).join('')}
     </ul>
-    <p class="fine">同じ記録は同順位・同得点（次の順位は飛ばす）。フライング・記録なしは0点。${Number(st.mult) > 1 ? '今回は得点2倍。' : ''}</p>
+    <p class="fine">${tq ? `チーム対抗クイズは「正解数 × ${per}点」。正解数を直したいときは、結果発表のあと「得点」タブで得点を修正できます。` : '同じ記録は同順位・同得点（次の順位は飛ばす）。フライング・記録なしは0点。'}${Number(st.mult) > 1 ? `今回は得点${st.mult}倍。` : ''}</p>
     ${mcHTML(['集計が終わりました。それでは結果発表です！'], '押すと全員のスマホで、5位から順に発表演出が始まります（約10秒）。')}
     <button class="btn btn-gold btn-xl" data-act="publish">結果発表 <span class="arr">→</span></button>
     <div class="row gap">
@@ -540,7 +568,7 @@ function finalPanel() {
   return `<section class="card">${head('Final', '総合結果発表中')}
     <p class="step-desc">全員のスマホで総合順位を発表しています（約12秒）。発表が終わったら、下の「個人賞を発表する」へ進みます。</p>
     ${mcHTML(['それでは総合結果の発表です！', `総合優勝は……${champs}です！ おめでとうございます！`])}
-    <div class="row gap"><button class="btn btn-ghost" data-act="replay">発表演出をもう一度</button><button class="btn btn-ghost" data-act="backResults">第4ゲーム結果に戻す</button></div>
+    <div class="row gap"><button class="btn btn-ghost" data-act="replay">発表演出をもう一度</button><button class="btn btn-ghost" data-act="backResults">第${L.TOTAL_ROUNDS}ゲーム結果に戻す</button></div>
   </section>
   <section class="card award-ctl">
     ${head('Awards', '個人賞の発表', aw ? '<span class="chip ok">発表済み</span>' : '')}
@@ -551,6 +579,16 @@ function finalPanel() {
     : `<p>個人賞①：<b>応援団長賞</b>（応援ボタンをいちばん押した人）<br>個人賞②：<b>${esc(L.AWARDS[L.award2Of(D.config)].title)}</b>（${esc(L.AWARDS[L.award2Of(D.config)].sub)}）</p>
       <button class="btn btn-primary btn-xl" data-act="announceAwards">個人賞を発表する <span class="arr">→</span></button>`}
   </section>${scoreboardHTML(D.results, D.adjust, { title: '最終順位' })}`;
+}
+
+/** チーム対抗クイズの「正解1問あたりの点」 */
+function tquizPtsCard() {
+  const cur = L.tquizPtsOf(D.config);
+  return `<section class="card">
+    ${head('Team Quiz', 'チーム対抗クイズ（GAME 05）の得点')}
+    <label class="lbl">正解1問あたりの得点<select class="input tqPtsSel">${L.TQUIZ_PTS_OPTIONS.map(n => `<option value="${n}" ${n === cur ? 'selected' : ''}>${n}点</option>`).join('')}</select></label>
+    <p class="fine">順位ではなく「正解数 × この点数」で得点が入ります（5問全問正解なら ${cur * 5}点）。参考：ほかのゲームの1位は${L.POINTS[0]}点。説明スライドにもこの点数が出ます。</p>
+  </section>`;
 }
 
 /** 個人賞の2つ目を選ぶ（受賞者ではなく、賞の種類を選ぶ。どれもゲームの記録で決まる） */
@@ -589,7 +627,7 @@ function membersTab() {
 
 // ----- 得点タブ -----
 function scoreTab() {
-  const rounds = [1, 2, 3, 4];
+  const rounds = Array.from({ length: L.TOTAL_ROUNDS }, (_, i) => i + 1);
   const totals = L.computeTotals(D.results, D.adjust);
   return `${scoreboardHTML(D.results, D.adjust, { title: '総合ランキング（全員に表示中）' })}
   <section class="card">
@@ -618,26 +656,26 @@ function roundEditor(r) {
       <td><select class="input input-sm er-rank" data-team="${t}"><option value="">—</option>${[1, 2, 3, 4, 5].map(n => `<option ${Number(x.rank) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
       <td><input class="input input-sm er-pts" type="number" inputmode="numeric" data-team="${t}" value="${Number(x.pts) || 0}" style="width:90px"></td></tr>`; }).join('')}
     </tbody></table></div>
-    <div class="row gap"><button class="btn btn-sm" data-act="autoPts" data-round="${r}">順位から得点を再計算</button><button class="btn btn-primary" data-act="saveRound" data-round="${r}">修正を保存</button></div>
-    <p class="fine">倍率 ×${Number(res.mult) || 1}。保存すると全員の総合ランキングに即反映されます。</p>
+    <div class="row gap">${res.game === 'tquiz' ? '' : `<button class="btn btn-sm" data-act="autoPts" data-round="${r}">順位から得点を再計算</button>`}<button class="btn btn-primary" data-act="saveRound" data-round="${r}">修正を保存</button></div>
+    <p class="fine">倍率 ×${Number(res.mult) || 1}。${res.game === 'tquiz' ? `チーム対抗クイズの得点は「正解数 × ${L.tquizPtsOf(D.config)}点」で、得点を直接直します。` : ''}保存すると全員の総合ランキングに即反映されます。</p>
   </section>`;
 }
 
 // ----- クイズタブ -----
 function quizTab() {
   const bank = Object.entries(D.quizBank || {});
-  const ed = editQuizId ? (editQuizId === 'new' ? { text: '', choices: ['', '', '', ''], answer: 0, note: '' } : D.quizBank?.[editQuizId]) : null;
+  const ed = editQuizId ? (editQuizId === 'new' ? { text: '', choices: ['', '', '', ''], answer: 0, note: '', game: 'quiz' } : D.quizBank?.[editQuizId]) : null;
   return `<section class="card">
     ${head('Quiz', `問題一覧（${bank.length}問）`, '<button class="btn btn-sm btn-primary" data-act="newQuiz">＋ 問題を追加</button>')}
     <p class="fine">問題と正解は管理者だけが読めるよう保護されています。出題時は問題文と選択肢だけが参加者に送られます。</p>
     ${ed ? quizEditor(ed) : ''}
-    ${bank.length ? `<ol class="qbank">${bank.map(([id, q]) => `<li><div><b>${esc(q.text)}</b> ${q.used ? '<small class="played">使用済</small>' : ''}</div>
+    ${bank.length ? `<ol class="qbank">${bank.sort(([a], [b]) => a.localeCompare(b)).map(([id, q]) => `<li><div>${quizGameOf(q) ? `<small class="chip">${QUIZ_FOR_LABEL[quizGameOf(q)]}</small> ` : ''}<b>${esc(q.text)}</b> ${q.used ? '<small class="played">使用済</small>' : ''}</div>
       <div class="qb-ch">${L.arr(q.choices).map((c, k) => `<span class="${Number(q.answer) === k ? 'ans' : ''}">${'ABCD'[k]}. ${esc(c)}</span>`).join('')}</div>
       ${q.note ? `<p class="qb-note">解説：${esc(q.note)}</p>` : ''}
       <div class="row gap"><button class="btn btn-xs" data-act="editQuiz" data-id="${id}">編集</button>${q.used ? `<button class="btn btn-xs" data-act="unuseQuiz" data-id="${id}">使用済を解除</button>` : ''}<button class="btn btn-xs btn-danger-ghost" data-act="delQuiz" data-id="${id}">削除</button></div></li>`).join('')}</ol>`
     : '<p class="muted">まだ問題がありません。</p>'}
     <button class="btn ${bank.length ? 'btn-ghost' : 'btn-primary'}" data-act="sampleQuiz">${bank.length ? `忘年会クイズ（${WEB_QUIZ.length}問）に入れ替える` : `忘年会クイズ（${WEB_QUIZ.length}問）を登録する`}</button>
-    <p class="fine">Web制作5問・エクザム関連5問の${WEB_QUIZ.length}問です（Web制作は解説つき）。入れ替えると、今ある問題はすべて削除されます。</p>
+    <p class="fine">Web制作5問（GAME 02 早押しクイズ用・解説つき）と、エクザム関連5問（GAME 05 チーム対抗クイズ用）の${WEB_QUIZ.length}問です。入れ替えると、今ある問題はすべて削除されます。</p>
   </section>`;
 }
 
@@ -646,6 +684,7 @@ function quizEditor(q) {
     <label class="lbl">問題文<textarea class="input" id="qeText" rows="2" maxlength="120" required>${esc(q.text)}</textarea></label>
     ${[0, 1, 2, 3].map(k => `<label class="qe-row"><input type="radio" name="qeAns" value="${k}" ${Number(q.answer) === k ? 'checked' : ''}><span>${'ABCD'[k]}</span><input class="input qe-c" data-k="${k}" maxlength="40" value="${esc(q.choices?.[k] || '')}" required></label>`).join('')}
     <p class="fine">●を付けた選択肢が正解です。</p>
+    <label class="lbl">出題するゲーム<select class="input" id="qeGame">${[['quiz', 'GAME 02 早押しクイズ'], ['tquiz', 'GAME 05 チーム対抗クイズ']].map(([k, t]) => `<option value="${k}" ${(quizGameOf(q) || 'quiz') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="lbl">解説（任意・正解発表のときに全員のスマホに出ます）<textarea class="input" id="qeNote" rows="2" maxlength="120">${esc(q.note || '')}</textarea></label>
     <div class="row gap"><button class="btn btn-primary" type="submit">保存</button><button class="btn btn-ghost" type="button" data-act="cancelQuiz">キャンセル</button></div>
   </form>`;
@@ -656,6 +695,7 @@ function setupTab() {
   let svg = '';
   try { const qr = qrcode(0, 'M'); qr.addData(PLAYER_URL); qr.make(); svg = qr.createSvgTag({ cellSize: 8, margin: 3, scalable: true }); } catch (e) { svg = '<p>QR生成エラー</p>'; }
   return `${rehearsalCard()}
+  ${tquizPtsCard()}
   ${award2Card()}
   <section class="card center qr-card">
     ${head('Entry QR', '参加用QRコード')}
@@ -708,6 +748,10 @@ function afterRender() {
     const v = e.target.value; e.target.blur();
     try { await be.set('config/award2', v); toast(`個人賞②を「${L.AWARDS[v].title}」にしました`, 'ok'); } catch (err) { toast(errMsg(err), 'error'); }
   });
+  $$('.tqPtsSel').forEach(sel => sel.addEventListener('change', async e => {
+    const v = Number(e.target.value); e.target.blur();
+    try { await be.set('config/tquizPts', v); toast(`チーム対抗クイズを「正解1問 ${v}点」にしました`, 'ok'); } catch (err) { toast(errMsg(err), 'error'); }
+  }));
   $('#quizForm')?.addEventListener('submit', saveQuiz);
 }
 
@@ -738,7 +782,7 @@ const ACTIONS = {
     const st = D.state;
     const ex = st?.explain;
     if (!ex?.key) return;
-    const n = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config) }).length;
+    const n = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config), tquizPts: L.tquizPtsOf(D.config) }).length;
     const page = Math.min(Math.max((Number(ex.page) || 0) + Number(b.dataset.d || 1), 0), n - 1);
     await be.update({ 'state/explain/page': page, 'state/updatedAt': be.TS });
   },
@@ -760,10 +804,9 @@ const ACTIONS = {
     await be.update(up);
   },
   autoQuiz() {
-    const all = Object.entries(D.quizBank || {});
-    const unused = all.filter(([, q]) => !q.used);
-    const pool = (unused.length >= draft.quizCount ? unused : all).map(([id]) => id).sort(() => Math.random() - 0.5);
-    draft.quizPick = pool.slice(0, draft.quizCount);
+    const g = D.state?.game;
+    draft.quizPick = recommendQuiz(L.isQuizGame(g) ? g : 'quiz', draft.quizCount);
+    draft.autoFor = (D.state?.round || 0) + ':' + g;
     queueRender();
   },
   async announce() {
@@ -781,7 +824,7 @@ const ACTIONS = {
       'state/phase': 'ready', 'state/reps': reps, 'state/repOf': repOf,
       'state/runId': runId, 'state/startAt': 0, 'state/iaiDelay': 0, 'state/revealAt': 0, 'state/updatedAt': be.TS, 'state/quiz': null, 'state/explain': null,
     };
-    if (st.game === 'quiz') {
+    if (L.isQuizGame(st.game)) {
       const ids = draft.quizPick.filter(id => D.quizBank?.[id]).slice(0, draft.quizCount);
       if (ids.length !== Number(draft.quizCount)) throw new Error(`問題を${draft.quizCount}問選んでください`);
       up[`adminOnly/quizRun/${runId}`] = ids.map(id => ({ id, text: D.quizBank[id].text, choices: L.arr(D.quizBank[id].choices), answer: Number(D.quizBank[id].answer), note: D.quizBank[id].note || null }));
@@ -827,7 +870,7 @@ const ACTIONS = {
     if (!src) throw new Error('正解データが見つかりません');
     const reps = Object.values(st.reps || {});
     const answered = reps.filter(u => D.prog?.[u]?.[q.key]).length;
-    const left = Number(q.at) + L.QUIZ_LIMIT - be.serverNow();
+    const left = Number(q.at) + L.quizLimitOf(st.game) - be.serverNow();
     if (answered < reps.length && left > 0 && !confirm(`まだ${reps.length - answered}人が回答していません（残り${Math.ceil(left / 1000)}秒）。締め切って正解を発表しますか？`)) return;
     // 1問ごとの結果（○×・選んだ答え・回答時間・それまでの正解数）を全員に配る
     const answers = L.arr(D.quizRun).map(x => Number(x.answer));
@@ -845,7 +888,7 @@ const ACTIONS = {
     const st = D.state;
     const u = b.dataset.uid;
     const q = st.quiz || {};
-    if (st.game === 'quiz') {
+    if (L.isQuizGame(st.game)) {
       if (!q.key || !q.open) throw new Error('出題中の問題に対してのみ再挑戦を許可できます');
       if (!confirm(`${nameOf(u)} さんの「第${Number(q.idx) + 1}問」の回答を取り消して、もう一度回答できるようにしますか？`)) return;
       await be.update({ [`subs/${st.runId}/${u}/${q.key}`]: null, [`prog/${st.runId}/${u}/${q.key}`]: null, [`prog/${st.runId}/${u}/g${q.idx}`]: null });
@@ -858,7 +901,7 @@ const ACTIONS = {
   async finish() {
     const st = D.state;
     const reps = Object.values(st.reps || {});
-    if (st.game === 'quiz') {
+    if (L.isQuizGame(st.game)) {
       const q = st.quiz || {};
       if (q.open) throw new Error('出題中の問題の正解を発表してから集計してください');
       if (Number(q.idx) + 1 < Number(q.total) && !confirm(`まだ全${q.total}問を出題していません。ここで終了して集計しますか？`)) return;
@@ -877,6 +920,7 @@ const ACTIONS = {
     const rows = {};
     for (const [t, r] of Object.entries(ranked)) {
       rows[t] = { team: t, uid: r.uid, name: r.name, rank: r.rank ?? null, pts: r.pts, detail: r.detail, status: r.status, manual: !!r.manual };
+      if (L.isQuizGame(st.game) && r.metric) rows[t].correct = Number(r.metric.correct) || 0;
     }
     const up = {
       [`results/r${st.round}`]: { round: st.round, game: st.game, mult: Number(st.mult) || 1, runId: st.runId, rows, publishedAt: be.TS },
@@ -889,7 +933,7 @@ const ACTIONS = {
   async next() {
     const st = D.state;
     const r = st.round + 1;
-    draft.forRound = null; draft.quizPick = [];
+    draft.forRound = null; draft.quizPick = []; draft.autoFor = null;
     await be.update({
       pick: null,
       state: { round: r, game: L.ROUND_GAMES[r - 1], mult: L.DEFAULT_MULT[r - 1], phase: 'lobby', startAt: 0, iaiDelay: 0, revealAt: 0, updatedAt: be.TS },
@@ -909,7 +953,7 @@ const ACTIONS = {
       'state/phase': 'ready', 'state/runId': runId, 'state/startAt': 0, 'state/revealAt': 0, 'state/explain': null, 'state/updatedAt': be.TS,
       [`subs/${st.runId}`]: null, [`prog/${st.runId}`]: null, [`live/${st.runId}`]: null,
     };
-    if (st.game === 'quiz') {
+    if (L.isQuizGame(st.game)) {
       up[`adminOnly/quizRun/${runId}`] = D.quizRun || null;
       up['state/quiz'] = { total: Number(st.quiz?.total) || 0, idx: -1, open: false };
     }
@@ -976,7 +1020,7 @@ const ACTIONS = {
     const bank = {};
     WEB_QUIZ.forEach((q, i) => { bank['w' + String(i + 1).padStart(2, '0')] = { ...q, used: false }; });
     await be.set('quizBank', bank);
-    draft.quizPick = [];
+    draft.quizPick = []; draft.autoFor = null;
     toast(`忘年会クイズ${WEB_QUIZ.length}問を登録しました`, 'ok');
   },
   async rhStart() {
@@ -992,7 +1036,7 @@ const ACTIONS = {
     if (!confirm('リハーサルを終わります。ダミーと、リハーサルの得点・記録を消して GAME 1 の待機に戻ります（本物の参加者の登録とクイズの問題は残ります）。よろしいですか？')) return;
     togglePreview(false);
     rhDriver?.stop();
-    draft.forRound = null; draft.quizPick = [];
+    draft.forRound = null; draft.quizPick = []; draft.autoFor = null;
     await be.update(endRehearsalUpdate(D, initialState()));
     toast('リハーサルを終了しました', 'ok');
   },
@@ -1020,16 +1064,16 @@ const ACTIONS = {
     if (prompt('確認のため「リセット」と入力してください') !== 'リセット') return;
     const up = { results: null, adjust: null, used: null, subs: null, prog: null, live: null, cheer: null, adminOnly: null, pick: null, state: initialState() };
     for (const id of Object.keys(D.quizBank || {})) up[`quizBank/${id}/used`] = false;
-    draft.forRound = null; draft.quizPick = [];
+    draft.forRound = null; draft.quizPick = []; draft.autoFor = null;
     await be.update(up);
     toast('得点と履歴をリセットしました', 'ok');
   },
   async resetAll() {
     if (!confirm('参加者も含めて全データを初期化します（クイズ問題は残ります）。参加者は登録からやり直しになります。よろしいですか？')) return;
     if (prompt('確認のため「初期化」と入力してください') !== '初期化') return;
-    const up = { results: null, adjust: null, used: null, subs: null, prog: null, live: null, cheer: null, adminOnly: null, pick: null, members: null, slots: null, online: null, state: initialState(), config: { ...defaultConfig(Number(D.config?.teamCap) || 5), award2: D.config?.award2 || null } };
+    const up = { results: null, adjust: null, used: null, subs: null, prog: null, live: null, cheer: null, adminOnly: null, pick: null, members: null, slots: null, online: null, state: initialState(), config: { ...defaultConfig(Number(D.config?.teamCap) || 5), award2: D.config?.award2 || null, tquizPts: D.config?.tquizPts || null } };
     for (const id of Object.keys(D.quizBank || {})) up[`quizBank/${id}/used`] = false;
-    draft.forRound = null; draft.quizPick = [];
+    draft.forRound = null; draft.quizPick = []; draft.autoFor = null;
     await be.update(up);
     toast('全データを初期化しました', 'ok');
   },
@@ -1049,10 +1093,11 @@ async function saveQuiz(e) {
   const choices = $$('.qe-c').map(i => i.value.trim());
   const answer = Number(($('input[name="qeAns"]:checked') || {}).value ?? 0);
   const note = ($('#qeNote')?.value || '').trim();
+  const game = L.isQuizGame($('#qeGame')?.value) ? $('#qeGame').value : 'quiz';
   if (!text || choices.some(c => !c)) { toast('問題文と4つの選択肢をすべて入力してください', 'error'); return; }
   const id = editQuizId === 'new' ? 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) : editQuizId;
   try {
-    await be.set(`quizBank/${id}`, { text, choices, answer, note: note || null, used: !!D.quizBank?.[id]?.used });
+    await be.set(`quizBank/${id}`, { text, choices, answer, note: note || null, game, used: !!D.quizBank?.[id]?.used });
     editQuizId = null;
     document.activeElement?.blur?.();
     toast('問題を保存しました', 'ok');
