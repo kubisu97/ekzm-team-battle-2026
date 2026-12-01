@@ -111,14 +111,14 @@ async function snap(p, step, full = true) {
   await admin.click('[data-tab="control"]');
 
   const get = async q => (await (await fetch(BASE + '/__mock/get?path=' + q)).json()).value;
-  const games = ['ten', 'quiz', 'touch', 'tap'];
-  for (let round = 1; round <= 4; round++) {
+  const games = ['ten', 'quiz', 'touch', 'tap', 'tquiz'];
+  for (let round = 1; round <= games.length; round++) {
     const g = games[round - 1];
     for (let t = 0; t < 5; t++) { const p = players[((round - 1) % 2) * 5 + t]; await p.waitForSelector('#pickBtn'); await p.click('#pickBtn'); }
     await sleep(500);
     for (const p of players.slice(0, 5)) await snap(p, `R${round}-1-picked`);
     await snap(admin, `R${round}-A1-lobby`);
-    if (g === 'quiz') { await admin.click('[data-act="autoQuiz"]'); await sleep(200); }
+    if (g === 'quiz' || g === 'tquiz') { await admin.click('[data-act="autoQuiz"]'); await sleep(200); }
     await admin.click('[data-act="announce"]'); await sleep(600);
     for (const p of players.slice(0, 5)) await snap(p, `R${round}-2-ready`);
     const st = await get('state');
@@ -147,7 +147,7 @@ async function snap(p, step, full = true) {
       await snap(specPages[0], `R${round}-4-spec`);
       await sleep(12500);
     } else {
-      for (let q = 0; q < 3; q++) { // 7問のうち3問だけ出して集計へ
+      for (let q = 0; q < 3; q++) { // 5問のうち3問だけ出して集計へ
         await admin.click('[data-act="quizNext"]'); await sleep(3200);
         if (q === 0) { for (const p of repPages) await snap(p, `R${round}-4-rep`, false); await snap(specPages[0], `R${round}-4-spec`); await snap(admin, `R${round}-A3-quiz`); }
         for (const [i, p] of repPages.entries()) await p.click(`.q-choice.c${(i + q) % 4}`);
@@ -164,7 +164,7 @@ async function snap(p, step, full = true) {
     await sleep(1200 + 1600 + 5 * 1500 + 1600);
     for (const p of players.slice(0, 5)) await snap(p, `R${round}-7-results`);
     await snap(admin, `R${round}-A6-results`);
-    await admin.click(`[data-act="${round < 4 ? 'next' : 'final'}"]`);
+    await admin.click(`[data-act="${round < games.length ? 'next' : 'final'}"]`);
     await sleep(800);
   }
   await sleep(1500 + 2200 + 4 * 1900 + 2500);
