@@ -12,9 +12,11 @@ export const TEAM_INFO = {
 };
 
 export const POINTS = [100, 70, 50, 30, 10];
-export const ROUND_GAMES = ['ten', 'quiz', 'touch', 'tap'];
-export const DEFAULT_MULT = [1, 1, 1, 2];
-export const TOTAL_ROUNDS = 4;
+export const ROUND_GAMES = ['ten', 'quiz', 'touch', 'tap', 'tquiz'];
+export const DEFAULT_MULT = [1, 1, 1, 1, 1];
+export const TOTAL_ROUNDS = 5;
+/** クイズ形式のゲーム（早押しクイズ・チーム対抗クイズ）。仕組みは共通で、相談の可否・制限時間・得点の付け方が違う */
+export const isQuizGame = g => g === 'quiz' || g === 'tquiz';
 
 // ゲームごとの定数
 export const TEN_TARGET = 20000;     // 目標 20 秒
@@ -29,9 +31,15 @@ export const TAP_LIVE_UNTIL = 13000; // 観戦画面の連打数は 13 秒まで
 export const TAP_MAX = 400;          // 15 秒で物理的にありえない回数は弾く（ルールでも制限）
 export const TOUCH_N = 16;           // 数字タッチ：1〜16
 export const TOUCH_LIMIT = 60000;    // 60 秒で時間切れ
-export const QUIZ_LIMIT = 15000;     // 1 問の制限時間
-export const QUIZ_DEFAULT_COUNT = 7;
+export const QUIZ_LIMIT = 15000;     // 早押しクイズ：1 問の制限時間
+export const TQUIZ_LIMIT = 30000;    // チーム対抗クイズ：相談するので 1 問 30 秒
+export const quizLimitOf = g => (g === 'tquiz' ? TQUIZ_LIMIT : QUIZ_LIMIT);
+export const QUIZ_DEFAULT_COUNT = 5;
 export const QUIZ_MAX_COUNT = 10;
+// チーム対抗クイズは順位ではなく「正解 1 問ごとに固定点」。点数は管理画面の「QR・設定」で変えられる
+export const TQUIZ_PTS_DEFAULT = 30;
+export const TQUIZ_PTS_OPTIONS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+export const tquizPtsOf = config => (TQUIZ_PTS_OPTIONS.includes(Number(config?.tquizPts)) ? Number(config.tquizPts) : TQUIZ_PTS_DEFAULT);
 export const COUNTDOWN_MS = 4000;    // 3,2,1,START!
 
 export const GAMES = {
@@ -52,17 +60,18 @@ export const GAMES = {
   },
   quiz: {
     key: 'quiz', num: '02', title: '早押しクイズ', en: 'Speed Quiz', icon: '',
-    rule: '司会者が出題する4択クイズに代表者5人が同時に回答。正解数が多い順、同じ正解数なら「正解した問題の合計回答時間」が短い順。1問の制限時間は15秒。',
-    lead: 'Web制作とエクザムにちなんだ4択クイズに、早く・正しく答えるゲーム',
+    rule: '司会者が出題する4択クイズに代表者5人が同時に回答。チームメンバーへの相談・ヒントは禁止（代表者が1人で答える）。正解数が多い順、同じ正解数なら「正解した問題の合計回答時間」が短い順。1問の制限時間は15秒。',
+    lead: 'Web制作にちなんだ4択クイズに、代表者が1人で早く・正しく答えるゲーム',
     howto: [
       '司会者が問題を出すと、代表者のスマホに <b>問題と4つの選択肢</b> が出ます。',
       '正しいと思う選択肢をタップ。<b>回答は1問につき1回だけ</b>で、変更はできません。',
       '制限時間は <b>1問15秒</b>。司会者が正解を発表したら、次の問題へ進みます。',
+      '<b>チームメンバーに聞くのは禁止</b>。代表者が1人で答えます（まわりの人も教えないでね）。',
     ],
     judge: '正解した数が多い順。正解数が同じなら、正解した問題の回答時間の合計が短い方が上位。間違い・時間切れは正解に数えません。',
-    tips: '速さも大事。でも間違えると意味がないので、落ち着いて選びましょう。',
+    tips: 'チームへの相談・ヒントはナシ。速さも大事ですが、落ち着いて選びましょう。',
     spec: '観戦画面にも問題と選択肢が出ます。誰が回答したかは分かりますが、何を選んだかは結果発表まで秘密です。',
-    mc: ['続いてのゲームは「早押しクイズ」！テーマはWeb制作とエクザムです。', '4択の問題に、代表者のみなさんが一斉に答えます。正解数が多いチームが上位、同じ数なら速い方が勝ちです。'],
+    mc: ['続いてのゲームは「早押しクイズ」！テーマはWeb制作です。', '4択の問題に、代表者のみなさんが一斉に答えます。チームのメンバーに聞くのは禁止、代表者が1人で答えてください！', '正解数が多いチームが上位、同じ数なら速い方が勝ちです。'],
     mcGo: 'それでは第1問！',
   },
   iai: {
@@ -97,7 +106,7 @@ export const GAMES = {
   },
   tap: {
     key: 'tap', num: '04', title: '15秒連打バトル', en: '15 Sec Rapid Tap', icon: '',
-    rule: '15秒間でタップした回数を競う。回数が多い順に順位決定。観戦画面には連打数がリアルタイムで流れるけど、ラスト2秒は伏せ字。最終ゲームは得点2倍！',
+    rule: '15秒間でタップした回数を競う。回数が多い順に順位決定。観戦画面には連打数がリアルタイムで流れるけど、ラスト2秒は伏せ字。',
     lead: '15秒間、とにかく連打するゲーム',
     howto: [
       'カウントダウンのあと、画面いっぱいの <b>「TAP!」ボタン</b> が押せるようになります。',
@@ -105,10 +114,25 @@ export const GAMES = {
       '15秒たつと自動で終わります。回数は自分の画面に出ます。',
     ],
     judge: 'タップした回数が多い順。',
-    tips: '最終ゲームは得点2倍。逆転のチャンスです。',
+    tips: '指を何本使ってもOK。最後まで手を止めずに！',
     spec: '観戦画面に、各チームの連打数がリアルタイムで流れます。ただしラスト2秒は「？？？」で隠れます。',
-    mc: ['いよいよ最終ゲーム「15秒連打バトル」！', '15秒間でタップした回数を競います。このゲームは得点2倍、逆転のチャンスです！'],
+    mc: ['続いてのゲームは「15秒連打バトル」！', '15秒間でタップした回数を競います。とにかく連打です！'],
     mcGo: 'いきます。3・2・1、連打！',
+  },
+  tquiz: {
+    key: 'tquiz', num: '05', title: 'チーム対抗クイズ', en: 'Team Quiz', icon: '',
+    rule: 'ラストチャンス！ エクザムにちなんだ4択クイズを、チームで相談して代表者が回答。正解1問ごとに得点が入る（順位は関係なし）。1問の制限時間は30秒。',
+    lead: 'ラストチャンス！ チームで相談して答える、エクザムにちなんだ4択クイズ',
+    howto: [
+      '問題と4つの選択肢は <b>全員のスマホ</b> に出ます。',
+      '<b>チームで相談してOK</b>。決まった答えを、代表者がタップします（1問につき1回だけ・変更不可）。',
+      '制限時間は <b>1問30秒</b>。司会者が正解を発表したら、次の問題へ進みます。',
+    ],
+    judge: '順位ではなく、正解した問題の数で得点が入ります。全チームが得点を稼げるので、最後まで逆転のチャンスがあります。',
+    tips: '相談は大歓迎。時間切れにならないよう、代表者は早めにタップしましょう。',
+    spec: '問題と選択肢はみんなのスマホに出ます。チームで相談して、代表者に答えを伝えよう！',
+    mc: ['いよいよ最終ゲーム、ラストチャンスの「チーム対抗クイズ」！', 'テーマはエクザムです。このゲームはチームで相談してOK、答えは代表者がタップしてください。', '正解1問ごとに得点が入ります。最後まで逆転のチャンスがあります！'],
+    mcGo: 'それでは第1問！',
   },
 };
 
@@ -116,13 +140,13 @@ export const GAMES = {
 export const OVERVIEW = {
   flow: [
     '<b>名前を入れてチームを選ぶ</b>（A〜Eの5チーム）',
-    '待機画面で、<b>チームで相談して代表者を1人決める</b>。出る人が自分のスマホで「わたしが出る」を押します。',
+    '待機画面で、<b>チームで相談して代表者を1人決める</b>。出る人が自分のスマホで「わたしが出る」を押します（席はそのままでOK）。',
     '代表者のスマホはゲーム画面に、それ以外の人は <b>観戦画面</b> に自動で切り替わります。',
-    '<b>結果発表</b> はみんなのスマホに同時に出ます。これを4ゲームくり返して、合計点で総合優勝を決めます。',
+    '<b>結果発表</b> はみんなのスマホに同時に出ます。これを5ゲームくり返して、合計点で総合優勝を決めます。',
   ],
-  scoring: '各ゲームの順位で得点が入ります。同じ記録なら同じ順位・同じ得点（次の順位は飛ばします）。フライング・記録なしは0点。',
+  scoring: '各ゲームの順位で得点が入ります（最後のチーム対抗クイズだけは正解数で得点）。同じ記録なら同じ順位・同じ得点（次の順位は飛ばします）。フライング・記録なしは0点。',
   notes: [
-    '4ゲームで、チームの全員が1回ずつ代表になるのが目安です。',
+    '代表はなるべく交代して、チームの全員が1回は出るのが目安です。',
     '画面を閉じても、同じスマホ・同じブラウザで開き直せば続きから参加できます。',
     'LINEなどのアプリでQRを開いた場合は、最後までそのアプリで開いてください（別のブラウザだと別人扱いになります）。',
     '効果音が出ます。マナーモードを解除すると盛り上がります。',
@@ -138,25 +162,25 @@ const plain = h => String(h).replace(/<[^>]+>/g, '');
  * 説明スライドの中身。key は 'opening'（大会全体）または各ゲームのキー。
  * 文字列のうち steps / list / games の各項目だけは固定文のHTML（<b>など）を含む。
  */
-export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award2 = DEFAULT_AWARD2 } = {}) {
+export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award2 = DEFAULT_AWARD2, tquizPts = TQUIZ_PTS_DEFAULT } = {}) {
   const m = Number(mult) || 1;
   const a2 = AWARDS[AWARD2_OPTIONS.includes(award2) ? award2 : DEFAULT_AWARD2];
   if (key === 'opening') {
     return [
       {
         kicker: 'EKZM TEAM BATTLE 2026', title: 'チーム対抗ゲーム大会、はじめます！', teams: true,
-        lead: '5チームに分かれて、4つのゲームで対決。合計点がいちばん多いチームが総合優勝です。',
-        mc: ['お待たせしました！ここからは「EKZM TEAM BATTLE 2026」、チーム対抗ゲーム大会です！', '5チームに分かれて4つのゲームで対決して、合計点がいちばん多いチームが総合優勝です。'],
+        lead: '5チームに分かれて、5つのゲームで対決。合計点がいちばん多いチームが総合優勝です。',
+        mc: ['お待たせしました！ここからは「EKZM TEAM BATTLE 2026」、チーム対抗ゲーム大会です！', '5チームに分かれて5つのゲームで対決して、合計点がいちばん多いチームが総合優勝です。'],
       },
       {
-        kicker: 'Games', title: '今日の4つのゲーム', games: true,
-        mc: ['ゲームはこの4つ。10秒ぴったり、早押しクイズ、居合斬りバトル、そして最後は7秒連打バトルです。', '最後の連打バトルは得点2倍。最後まで逆転のチャンスがあります！'],
+        kicker: 'Games', title: '今日の5つのゲーム', games: true,
+        mc: ['ゲームはこの5つ。20秒ぴったり、早押しクイズ、数字タッチ、15秒連打バトル、そして最後はラストチャンスのチーム対抗クイズです。', '最後のチーム対抗クイズは、チームで相談してOK。正解1問ごとに得点が入るので、最後まで逆転のチャンスがあります！'],
       },
       {
         kicker: 'How to play', title: '毎回、チームから代表者が1人出ます',
         steps: [
           'チームで相談して、出る人が自分のスマホで <b>「わたしが出る」</b> を押す',
-          '代表者は前に出て、スマホの <b>「準備OK」</b> を押す',
+          '代表者は席のまま、スマホの <b>「準備OK」</b> を押す',
           'ほかの人のスマホは <b>観戦画面</b> に。一緒に応援！',
           '結果は <b>みんなのスマホに同時に</b> 発表',
         ],
@@ -164,8 +188,8 @@ export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award
       },
       {
         kicker: 'Points', title: '順位で得点が入ります', points: 1,
-        note: '最終ゲームは得点2倍。同じ記録なら同じ順位・同じ得点です。フライング・記録なしは0点。',
-        mc: ['得点は、1位100点、2位70点、3位50点、4位30点、5位10点。', '最終ゲームだけは得点2倍です！'],
+        note: '最後のチーム対抗クイズは、順位ではなく正解1問ごとに得点。同じ記録なら同じ順位・同じ得点です。フライング・記録なしは0点。',
+        mc: ['得点は、1位100点、2位70点、3位50点、4位30点、5位10点。', '最後のチーム対抗クイズだけは、正解1問ごとに得点が入ります！'],
       },
       {
         kicker: 'Cheer', title: '観戦中は「応援ボタン」で応援！',
@@ -180,17 +204,18 @@ export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award
       {
         kicker: 'Please', title: '楽しむためのおねがい',
         list: [
-          '4ゲームで <b>チーム全員が1回ずつ代表</b> になるのが目安',
+          '代表はなるべく交代して、<b>チーム全員が1回は出る</b> のが目安',
           '代表者はゲーム中に <b>画面を閉じない・再読み込みしない</b>',
           '<b>マナーモードを解除</b> すると効果音が鳴ります',
           '迷ったら、画面のいちばん上の <b>「いまやること」</b> を見てください',
         ],
-        mc: ['4ゲームで、チームの全員が1回ずつ代表になるのが目安です。', '迷ったら、スマホのいちばん上の「いまやること」を見てください。それでは、さっそくいきましょう！'],
+        mc: ['代表はなるべく交代して、チームの全員が1回は出るのが目安です。', '迷ったら、スマホのいちばん上の「いまやること」を見てください。それでは、さっそくいきましょう！'],
       },
     ];
   }
   const g = GAMES[key];
   if (!g) return [];
+  const perQ = (TQUIZ_PTS_OPTIONS.includes(Number(tquizPts)) ? Number(tquizPts) : TQUIZ_PTS_DEFAULT) * m;
   const slides = [
     {
       kicker: `GAME ${g.num}${m > 1 ? `・得点${m}倍` : ''}`, title: g.title, hero: g.num, lead: g.lead,
@@ -201,7 +226,11 @@ export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award
       warn: key === 'iai' ? g.tips : '',
       mc: g.howto.map(plain).concat(key === 'iai' ? [g.tips] : []),
     },
-    {
+    key === 'tquiz' ? {
+      kicker: 'Points', title: `正解1問ごとに ${perQ}点！`, lead: g.judge,
+      note: '全問正解も夢じゃない。チームみんなで考えよう！',
+      mc: [`このゲームは順位ではなく、正解1問ごとに${perQ}点が入ります。`, '全チームが得点を稼げるので、最後まで逆転のチャンスがあります！'],
+    } : {
       kicker: 'Ranking', title: '順位の決め方', lead: g.judge, points: m,
       note: key === 'iai' ? 'フライングは0点です。' : g.tips,
       mc: [g.judge, m > 1 ? `今回は得点${m}倍、1位は${POINTS[0] * m}点です！` : `1位は${POINTS[0]}点です。`],
@@ -209,9 +238,13 @@ export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award
   ];
   if (phase === 'ready') {
     slides.push({
-      kicker: 'Next', title: '代表者は前へ！', lead: '代表者は、スマホの「準備OK」を押してください。ほかの人のスマホは観戦画面になります。', action: 'ok',
-      list: [`観戦のポイント：${g.spec}`, 'ゲーム中は、画面の下の <b>応援ボタン</b> で代表を応援できます。'],
-      mc: ['代表者のみなさん、前へどうぞ。スマホの「準備OK」を押してください。'],
+      kicker: 'Next', title: '代表者は「準備OK」を押そう', lead: '代表者は席のままでOK。スマホの「準備OK」を押してください。ほかの人のスマホは観戦画面になります。', action: 'ok',
+      list: [
+        ...(key === 'quiz' ? ['このゲームは <b>代表者が1人で回答</b>。チームのみんなは教えないでね！'] : []),
+        ...(key === 'tquiz' ? ['このゲームは <b>チームで相談OK</b>。決まった答えを代表者がタップ！'] : []),
+        `観戦のポイント：${g.spec}`, 'ゲーム中は、画面の下の <b>応援ボタン</b> で代表を応援できます。',
+      ],
+      mc: ['代表者のみなさん、席のままでOKです。スマホの「準備OK」を押してください。'],
     });
   } else {
     slides.push({
@@ -305,7 +338,7 @@ const secs = (ms, d = 3) => (ms / 1000).toFixed(d);
 
 /**
  * 提出データから各チームの成績行を作る（順位付け前）。
- * @param game  'ten'|'quiz'|'touch'|'tap'（'iai' は旧ゲーム）
+ * @param game  'ten'|'quiz'|'touch'|'tap'|'tquiz'（'iai' は旧ゲーム）
  * @param reps  {A: uid, ...}
  * @param members {uid: {name, team}}
  * @param subs  {uid: {res: {v, f}, q0: {v, c}, ...}}
@@ -319,7 +352,7 @@ export function buildRows(game, reps, members, subs, opts = {}) {
     const name = members?.[uid]?.name ?? '（退出済み）';
     const s = subs?.[uid] || {};
     const row = { team, uid, name, status: 'none', metric: null, detail: '記録なし' };
-    if (game === 'quiz') {
+    if (isQuizGame(game)) {
       const answers = opts.answers || [];
       const total = opts.quizTotal || answers.length;
       let correct = 0, time = 0, answered = 0;
@@ -331,7 +364,8 @@ export function buildRows(game, reps, members, subs, opts = {}) {
       }
       row.status = 'ok';
       row.metric = { correct, time };
-      row.detail = `${correct}/${total}問正解` + (correct ? `・正解合計 ${secs(time, 2)}秒` : '') + (answered < total ? `（未回答${total - answered}）` : '');
+      // チーム対抗クイズは正解数だけで得点が決まるので、時間は出さない
+      row.detail = `${correct}/${total}問正解` + (correct && game === 'quiz' ? `・正解合計 ${secs(time, 2)}秒` : '') + (answered < total ? `（未回答${total - answered}）` : '');
     } else if (s.res && Number.isFinite(Number(s.res.v))) {
       const v = Math.round(Number(s.res.v));
       if (game === 'ten') {
@@ -367,7 +401,8 @@ export function buildRows(game, reps, members, subs, opts = {}) {
 }
 
 export function compareFor(game) {
-  if (game === 'quiz') return (a, b) => (b.metric.correct - a.metric.correct) || (a.metric.time - b.metric.time);
+  if (game === 'tquiz') return (a, b) => b.metric.correct - a.metric.correct; // 得点と同じく正解数だけ（同数は同順位）
+  if (isQuizGame(game)) return (a, b) => (b.metric.correct - a.metric.correct) || (a.metric.time - b.metric.time);
   if (game === 'tap') return (a, b) => b.metric - a.metric;
   return (a, b) => a.metric - b.metric; // ten: 誤差、iai: 反応時間（小さいほど良い）
 }
@@ -375,8 +410,9 @@ export function compareFor(game) {
 /**
  * 成績行に順位と得点を付ける。
  * overrides: {team: 'auto'|'1'..'5'|'dq'} 管理者による手動修正
+ * opts.tquizPts: チーム対抗クイズの「正解1問あたりの点」（順位ではなく正解数で得点）
  */
-export function rankRows(game, rows, mult = 1, overrides = {}) {
+export function rankRows(game, rows, mult = 1, overrides = {}, opts = {}) {
   const list = Object.values(rows).map(r => ({ ...r }));
   const valid = list.filter(r => r.status === 'ok');
   competitionRanks(valid, compareFor(game));
@@ -386,7 +422,13 @@ export function rankRows(game, rows, mult = 1, overrides = {}) {
     const o = overrides?.[r.team];
     if (o === 'dq') { r.rank = null; r.manual = true; }
     else if (o && o !== 'auto') { r.rank = Number(o); r.manual = true; }
-    r.pts = pointsForRank(r.rank, mult);
+    if (game === 'tquiz') {
+      // 順位は表示用。得点は「正解数 × 1問あたりの点」。失格・記録なしは0点
+      const per = TQUIZ_PTS_OPTIONS.includes(Number(opts.tquizPts)) ? Number(opts.tquizPts) : TQUIZ_PTS_DEFAULT;
+      r.pts = r.status === 'ok' && o !== 'dq' ? Math.max(0, Number(r.metric?.correct) || 0) * per * (Number(mult) || 1) : 0;
+    } else {
+      r.pts = pointsForRank(r.rank, mult);
+    }
   }
   const out = {};
   for (const r of list) out[r.team] = r;
