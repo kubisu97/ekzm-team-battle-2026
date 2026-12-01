@@ -26,28 +26,26 @@ let dirtyWhileFocused = false;
 const PLAYER_URL = new URL('./', location.href).href.split('?')[0].replace(/admin\.html$/, '');
 const ADMIN_URL = new URL('admin.html', PLAYER_URL).href;
 
-// Web制作にちなんだクイズ（正解・解説は公式情報で確認済み。出典は README に記載）
+// 忘年会クイズ（Web制作5問＋エクザム関連5問）
+// Web制作の正解・解説は公式情報で確認済み（出典は README に記載）。エクザム関連は社内の問題のため解説なし。
 const WEB_QUIZ = [
-  { text: '「HTML」の「M」は何の略？', choices: ['Machine', 'Media', 'Markup', 'Module'], answer: 2,
-    note: 'HTMLは HyperText Markup Language（ハイパーテキスト・マークアップ・ランゲージ）の略です。' },
-  { text: '「CSS」の最初の「C」は何の略？', choices: ['Creative', 'Cascading', 'Computer', 'Color'], answer: 1,
-    note: 'Cascading Style Sheets の略。W3Cが最初のCSS（CSS1）を勧告したのは1996年12月です。' },
-  { text: 'Webページで「404」エラーが出たときの意味は？', choices: ['ページが見つからない', 'サーバーが混雑している', 'アクセスが禁止されている', '通信が暗号化されていない'], answer: 0,
-    note: '404 Not Found。サーバーが、指定されたページを見つけられなかったという意味です。' },
-  { text: '「SEO」の「O」は何の略？', choices: ['Operation', 'Online', 'Organization', 'Optimization'], answer: 3,
-    note: 'Search Engine Optimization（検索エンジン最適化）の略です。' },
-  { text: '「Google」という社名の由来は？', choices: ['1の後ろに0が100個続く数', '創業者の飼い犬の名前', '「探す」という意味の古語', '検索窓の形'], answer: 0,
-    note: 'Google公式サイトによると、1の後ろに0が100個続く数を表す数学の言葉をもじった名前。もとの名前は「Backrub」でした。' },
-  { text: 'JavaScriptが試作されていたときの名前は？', choices: ['Latte', 'Mocha', 'Espresso', 'JavaLite'], answer: 1,
-    note: '開発者ブレンダン・アイク本人のブログによると、1995年5月に試作していたときの名前は「Mocha（モカ）」でした。' },
-  { text: '「favicon（ファビコン）」の「fav」は何の略？', choices: ['famous', 'fast view', 'favorite', 'feature'], answer: 2,
-    note: 'favorite icon の略。ブラウザのタブやブックマークに出る小さなアイコンのことです。' },
-  { text: 'ドメイン「.tv」は、どこの国の国別ドメイン？', choices: ['タイ', '台湾', 'トルコ', 'ツバル'], answer: 3,
-    note: '南太平洋の島国ツバルの国別ドメインです。IANAの登録情報でも、管理者はツバルの政府機関になっています。' },
-  { text: 'Internet Explorer 11（デスクトップ版）のサポートが終了したのは？', choices: ['2018年', '2020年', '2022年', '2024年'], answer: 2,
-    note: 'Microsoftの公式情報によると、Windows 10 向けのサポートは2022年6月15日に終了しました。' },
-  { text: '世界で最初のWebサイトが作られた研究機関は？', choices: ['NASA', 'MIT', 'スタンフォード大学', 'CERN'], answer: 3,
-    note: 'CERN（欧州原子核研究機構）。1990年末に最初のWebサーバーが動き始め、最初のWebサイトのアドレスは info.cern.ch でした。' },
+  // ---- Web制作 ----
+  { text: 'Webサイトで「404 Not Found」と表示されたとき、基本的に何を意味する？', choices: ['インターネットに接続できない', '指定されたページが見つからない', 'サーバーが混雑している', 'サイトがメンテナンス中'], answer: 1,
+    note: '404は指定されたリソースが見つからないことを示すHTTPステータスコード。' },
+  { text: 'WebサイトのURLで「https」の「s」は何の略？', choices: ['System', 'Speed', 'Secure', 'Search'], answer: 2,
+    note: 'HTTPSはHypertext Transfer Protocol Secureの略。通信を暗号化して安全性を高める仕組み。' },
+  { text: 'Webアクセシビリティで、画像のalt属性が主に担う役割は？', choices: ['画像の読み込みを速くする', '画像の色を自動補正する', '画像の代替テキストを指定する', '画像を検索結果の1位にする'], answer: 2,
+    note: 'alt属性は画像の代替テキストを指定するもので、スクリーンリーダーなどでも利用される。' },
+  { text: 'Web制作で使われる「CSS」は何の略？', choices: ['Creative Style System', 'Cascading Style Sheets', 'Computer Style Software', 'Content Styling Service'], answer: 1,
+    note: 'Cascading Style Sheetsの略。文字色、配置、余白などWebページの見た目を指定するための言語。' },
+  { text: 'Google アナリティクス 4（GA4）で、ユーザーの操作や行動を計測する基本単位は？', choices: ['セッション', 'ページ', 'イベント', 'コンバージョン'], answer: 2,
+    note: 'GA4はイベントベースの計測モデルを採用。ページ表示やクリックなどをイベントとして計測する。' },
+  // ---- エクザム関連 ----
+  { text: 'Pちゃんのモチーフとなっているのはどれ', choices: ['ペンギン', '九官鳥', 'カラス', '水鳥'], answer: 3, note: '' },
+  { text: 'エクザムの前身の事業は何？', choices: ['呉服店', 'タクシー会社', 'ガソリンスタンド', '看板製作会社'], answer: 2, note: '' },
+  { text: '日下部さんの席の左の人の、後ろの人の、左の人の、右の人の、向かいの人の、左の人は誰？', choices: ['小筆さん', '栗栖さん', '松清さん', '池田さん'], answer: 0, note: '' },
+  { text: '2Fモニター裏の部屋にある小さなキャビネットにはある人物の写真が貼られています。誰でしょうか。', choices: ['浜崎あゆみ', 'えびちゃん', '森さん', 'タッキー'], answer: 1, note: '' },
+  { text: '1Fの応接室は昔は何として利用されていた？', choices: ['喫茶店', 'お弁当屋さん', '不動産事務所', '印刷工房'], answer: 0, note: '' },
 ];
 
 // ---------- 起動 ----------
@@ -638,8 +636,8 @@ function quizTab() {
       ${q.note ? `<p class="qb-note">解説：${esc(q.note)}</p>` : ''}
       <div class="row gap"><button class="btn btn-xs" data-act="editQuiz" data-id="${id}">編集</button>${q.used ? `<button class="btn btn-xs" data-act="unuseQuiz" data-id="${id}">使用済を解除</button>` : ''}<button class="btn btn-xs btn-danger-ghost" data-act="delQuiz" data-id="${id}">削除</button></div></li>`).join('')}</ol>`
     : '<p class="muted">まだ問題がありません。</p>'}
-    <button class="btn ${bank.length ? 'btn-ghost' : 'btn-primary'}" data-act="sampleQuiz">${bank.length ? `Web制作クイズ（${WEB_QUIZ.length}問）に入れ替える` : `Web制作クイズ（${WEB_QUIZ.length}問）を登録する`}</button>
-    <p class="fine">Web制作にちなんだ問題${WEB_QUIZ.length}問（解説つき）です。入れ替えると、今ある問題はすべて削除されます。</p>
+    <button class="btn ${bank.length ? 'btn-ghost' : 'btn-primary'}" data-act="sampleQuiz">${bank.length ? `忘年会クイズ（${WEB_QUIZ.length}問）に入れ替える` : `忘年会クイズ（${WEB_QUIZ.length}問）を登録する`}</button>
+    <p class="fine">Web制作5問・エクザム関連5問の${WEB_QUIZ.length}問です（Web制作は解説つき）。入れ替えると、今ある問題はすべて削除されます。</p>
   </section>`;
 }
 
@@ -700,6 +698,8 @@ function afterRender() {
   $('#qCount')?.addEventListener('change', e => { draft.quizCount = Number(e.target.value); e.target.blur(); queueRender(); });
   $$('.qp').forEach(cb => cb.addEventListener('change', () => {
     if (cb.checked) { if (!draft.quizPick.includes(cb.value)) draft.quizPick.push(cb.value); } else draft.quizPick = draft.quizPick.filter(x => x !== cb.value);
+    // フォーカスが残ると再描画が保留され、「選択中」の数と発表ボタンが更新されないので外す
+    cb.blur();
     queueRender();
   }));
   $$('.ovr').forEach(s => s.addEventListener('change', () => { draft.overrides[s.dataset.team] = s.value; s.blur(); queueRender(); }));
@@ -972,12 +972,12 @@ const ACTIONS = {
   async unuseQuiz(b) { await be.set(`quizBank/${b.dataset.id}/used`, false); },
   async sampleQuiz() {
     const n = Object.keys(D.quizBank || {}).length;
-    if (n && !confirm(`今ある問題${n}問を削除して、Web制作クイズ${WEB_QUIZ.length}問に入れ替えます。よろしいですか？`)) return;
+    if (n && !confirm(`今ある問題${n}問を削除して、忘年会クイズ${WEB_QUIZ.length}問に入れ替えます。よろしいですか？`)) return;
     const bank = {};
     WEB_QUIZ.forEach((q, i) => { bank['w' + String(i + 1).padStart(2, '0')] = { ...q, used: false }; });
     await be.set('quizBank', bank);
     draft.quizPick = [];
-    toast(`Web制作クイズ${WEB_QUIZ.length}問を登録しました`, 'ok');
+    toast(`忘年会クイズ${WEB_QUIZ.length}問を登録しました`, 'ok');
   },
   async rhStart() {
     const n = Number($('#rhN')?.value) || 3;
