@@ -81,25 +81,25 @@ async function measure(p, step) {
   await admin.click('[data-act="explainOpen"][data-key="opening"]'); await sleep(500);
   for (let i = 0; i < 6; i++) { await measure(specI, `02-opening-${i + 1}`); await measure(specA, `02-opening-${i + 1}`); await admin.click('[data-act="explainMove"][data-d="1"]').catch(() => {}); await sleep(350); }
   await admin.click('[data-act="explainClose"]').catch(() => {}); await sleep(300);
-  for (const g of ['ten', 'quiz', 'touch', 'tap']) {
+  for (const g of ['ten', 'quiz', 'touch', 'tap', 'tquiz']) {
     await admin.selectOption('#gameSel', g); await sleep(300);
     await admin.click(`[data-act="explainOpen"][data-key="${g}"]`); await sleep(400);
     for (let i = 0; i < 4; i++) { await measure(specI, `03-${g}-${i + 1}`); await measure(specA, `03-${g}-${i + 1}`); await admin.click('[data-act="explainMove"][data-d="1"]').catch(() => {}); await sleep(300); }
     await admin.click('[data-act="explainClose"]').catch(() => {}); await sleep(300);
   }
   await admin.selectOption('#gameSel', 'ten'); await sleep(300);
-  for (const g of ['ten', 'quiz', 'touch', 'tap']) {
+  for (const g of ['ten', 'quiz', 'touch', 'tap', 'tquiz']) {
     if (g !== 'ten') { await admin.click('[data-act="next"]'); await sleep(500); }
     await measure(reps.A, `10-${g}-lobby-before`);
     for (const t of TEAMS) await reps[t].click('#pickBtn');
     await sleep(400);
     await measure(reps.A, `11-${g}-lobby-rep`); await measure(specI, `11-${g}-lobby-spec`);
-    if (g === 'quiz') { await admin.click('[data-act="autoQuiz"]'); await sleep(200); }
+    if (g === 'quiz' || g === 'tquiz') { await admin.click('[data-act="autoQuiz"]'); await sleep(200); }
     await admin.click('[data-act="announce"]'); await sleep(500);
     await measure(reps.A, `12-${g}-ready-rep`); await measure(reps.B, `12-${g}-ready-rep`); await measure(specI, `12-${g}-ready-spec`); await measure(specA, `12-${g}-ready-spec`);
     for (const t of TEAMS) await reps[t].click('#okBtn');
     await admin.click('[data-act="start"]'); await sleep(4400);
-    if (g === 'quiz') {
+    if (g === 'quiz' || g === 'tquiz') {
       await admin.click('[data-act="quizNext"]'); await sleep(3300);
       await measure(reps.A, `13-${g}-play-rep`); await measure(reps.B, `13-${g}-play-rep`); await measure(specI, `13-${g}-play-spec`); await measure(specA, `13-${g}-play-spec`);
       for (const t of TEAMS) await reps[t].click('.q-choice.c1', { force: true }).catch(() => {});
