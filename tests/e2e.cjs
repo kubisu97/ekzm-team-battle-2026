@@ -1,4 +1,4 @@
-// モックサーバーを使った通し試験：管理者1 + 参加者10 で 4 ゲームを最後まで進行
+// モックサーバーを使った通し試験：管理者1 + 参加者10 で 5 ゲームを最後まで進行
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const BASE = process.env.BASE || 'http://localhost:8080';
@@ -96,7 +96,8 @@ async function shot(p, name) { await p.screenshot({ path: `${SHOTS}/${name}.png`
     uidMap[u] = pl;
   }
 
-  for (let round = 1; round <= 4; round++) {
+  const ROUNDS = 5;
+  for (let round = 1; round <= ROUNDS; round++) {
     await admin.waitForSelector('[data-act="announce"]');
     // 各チームで1人が「わたしが出る！」を押す（2巡目以降は出場済みなので確認ダイアログ→OK）
     for (let t = 0; t < 5; t++) {
@@ -108,11 +109,21 @@ async function shot(p, name) { await p.screenshot({ path: `${SHOTS}/${name}.png`
     await sleep(600);
     await shot(players[0].p, `r${round}-a1-picked`);
     const game = await admin.$eval('#gameSel', s => s.value);
-    if (game === 'quiz') { await admin.click('[data-act="autoQuiz"]'); await sleep(300); }
+    const isQuiz = game === 'quiz' || game === 'tquiz';
+    if (isQuiz) {
+      // ロビーに来た時点で、そのゲーム用の問題が自動で選ばれている（ボタンは「おすすめに戻す」）
+      const picked = await admin.$$eval('.qp:checked', els => els.map(e => e.value));
+      console.log(`round ${round} ${game} auto-picked:`, picked.join(','));
+      await admin.click('[data-act="autoQuiz"]'); await sleep(300);
+    }
     await shot(admin, `r${round}-a-select`);
     await admin.click('[data-act="announce"]');
     await sleep(600);
     const st = await repsOf();
+    if (isQuiz) {
+      const run = Object.values((await (await fetch(BASE + '/__mock/get?path=adminOnly/quizRun/' + st.runId)).json()).value || {});
+      console.log(`round ${round} ${game} questions:`, run.map(q => q.id).join(','), '/', run.map(q => q.text.slice(0, 12)).join(' | '));
+    }
     const repPages = Object.entries(st.repOf).map(([uid, t]) => ({ uid, t, pl: uidMap[uid] }));
     const spec = players.find(pl => !repPages.some(r => r.pl === pl));
     await shot(repPages[0].pl.p, `r${round}-b-rep-ready`);
@@ -149,8 +160,9 @@ async function shot(p, name) { await p.screenshot({ path: `${SHOTS}/${name}.png`
       await shot(spec.p, `r${round}-c-spec-hidden`);
       await shot(repPages[0].pl.p, `r${round}-c-rep-tap`);
       await sleep(2500);
-    } else if (game === 'quiz') {
+    } else if (isQuiz) {
       await sleep(4300);
+      await shot(spec.p, `r${round}-c-spec-wait`);
       const total = Number((await repsOf()).quiz?.total) || 3;
       for (let q = 0; q < total; q++) {
         await admin.click('[data-act="quizNext"]');
@@ -179,7 +191,7 @@ async function shot(p, name) { await p.screenshot({ path: `${SHOTS}/${name}.png`
     await shot(admin, `r${round}-f-admin-results`);
     const res = (await (await fetch(BASE + '/__mock/get?path=results/r' + round)).json()).value;
     console.log(`round ${round} results:`, Object.values(res.rows).map(r => `${r.team}:${r.rank ?? '-'}位 ${r.pts}pt (${r.detail})`).join(' | '));
-    if (round < 4) await admin.click('[data-act="next"]');
+    if (round < ROUNDS) await admin.click('[data-act="next"]');
     else await admin.click('[data-act="final"]');
     await sleep(800);
   }
