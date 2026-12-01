@@ -118,22 +118,18 @@ tests/                ロジック・ルールの単体試験、モックサー�
 - 参加者の画面には「REHEARSAL」と表示されます。
 - 「リハーサルを終わる」で、ダミーとリハーサルの得点・記録を消して GAME 1 の待機に戻ります（本物の参加者とクイズは残る）。本番前は「全データ初期化」も実施してください。
 
-## Web制作クイズ（10問）の出典
+## 忘年会クイズ（10問）の出典
 
-「クイズ」タブの「Web制作クイズ（10問）を登録する／に入れ替える」で登録されます。正解と解説は次の公式情報で確認しています（2026年11月確認）。
+「クイズ」タブの「忘年会クイズ（10問）を登録する／に入れ替える」で登録されます。Web制作5問・エクザム関連5問です。
+Web制作の問題の正解と解説は、次の公式情報で確認しています（2026年12月確認）。エクザム関連の5問は社内の問題のため、解説はありません。
 
 | 問題 | 出典 |
 |---|---|
-| HTMLの「M」 | [MDN: HTML](https://developer.mozilla.org/en-US/docs/Web/HTML)、[W3C: CSS1（用語定義）](https://www.w3.org/TR/CSS1/) |
-| CSSの「C」・CSS1の勧告日 | [W3C: CSS](https://www.w3.org/Style/CSS/)、[W3C: CSS1](https://www.w3.org/TR/CSS1/) |
-| 404の意味 | [MDN: 404 Not Found](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/404)（規格は RFC 9110） |
-| SEOの「O」 | [Google 検索セントラル: SEO スターター ガイド](https://developers.google.com/search/docs/fundamentals/seo-starter-guide) |
-| Googleの社名の由来・旧名 | [Google: Our story](https://about.google/company-info/our-story/) |
-| JavaScriptの試作時の名前 | [Brendan Eich: Popularity（2008年）](https://brendaneich.com/2008/04/popularity/) |
-| faviconの「fav」 | [MDN: Favicon](https://developer.mozilla.org/en-US/docs/Glossary/Favicon) |
-| .tv の国 | [IANA: .tv](https://www.iana.org/domains/root/db/tv.html) |
-| IE11のサポート終了 | [Microsoft Lifecycle: Internet Explorer 11](https://learn.microsoft.com/en-us/lifecycle/products/internet-explorer-11) |
-| 最初のWebサイト | [CERN: A short history of the Web](https://home.cern/science/computing/the-birth-of-the-web/short-history-web/) |
+| 「404 Not Found」の意味 | [MDN: 404 Not Found](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/404)（規格は RFC 9110） |
+| 「https」の「s」 | [MDN: HTTPS](https://developer.mozilla.org/en-US/docs/Glossary/HTTPS) |
+| 画像の alt 属性の役割 | [MDN: HTMLImageElement.alt](https://developer.mozilla.org/en-US/docs/Web/API/HTMLImageElement/alt) |
+| 「CSS」の略 | [W3C: CSS](https://www.w3.org/Style/CSS/) |
+| GA4 の計測の基本単位（イベント） | [Google アナリティクス ヘルプ: About events](https://support.google.com/analytics/answer/9322688?hl=en) |
 
 ## 開発者向け：ローカル試験
 
