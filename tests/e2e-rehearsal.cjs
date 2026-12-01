@@ -1,4 +1,4 @@
-// リハーサルモードの通し試験：管理者1人（スマホ）＋管理画面内の参加者画面＋ダミーで4ゲームを通す
+// リハーサルモードの通し試験：管理者1人（スマホ）＋管理画面内の参加者画面＋ダミーで5ゲームを通す
 const { chromium, devices } = require('playwright');
 const path = require('path');
 const BASE = 'http://localhost:8080';
@@ -119,7 +119,7 @@ const overflowX = p => p.evaluate(() => document.documentElement.scrollWidth > M
   await admin.click('[data-act="publish"]'); await sleep(400);
   await admin.click('[data-act="next"]'); await sleep(400);
 
-  // ⑤ GAME 3・4 はダミーだけ（自分たちは立候補しない）
+  // ⑤ GAME 3・4・5 はダミーだけ（自分たちは立候補しない）
   for (const g of ['touch', 'tap']) {
     check(await waitFor(async () => { const p = await get('pick'); return p && L5(p); }, 30000), `${g}：全チームの代表がそろう`);
     await admin.click('[data-act="announce"]'); await sleep(3500);
@@ -138,8 +138,25 @@ const overflowX = p => p.evaluate(() => document.documentElement.scrollWidth > M
     check(Object.values(st.reps).every(u => s?.[u]?.res), `${g}：全チームの記録が届く`);
     await admin.click('[data-act="finish"]'); await sleep(300);
     await admin.click('[data-act="publish"]'); await sleep(400);
-    await admin.click(`[data-act="${g === 'tap' ? 'final' : 'next'}"]`); await sleep(400);
+    await admin.click('[data-act="next"]'); await sleep(400);
   }
+  // GAME 5 チーム対抗クイズ（相談するので1問30秒。ダミーは最大20秒ほど考えて回答）
+  check(await waitFor(async () => { const p = await get('pick'); return p && L5(p); }, 30000), 'tquiz：全チームの代表がそろう');
+  { const picked = await admin.$$eval('.qp:checked', els => els.map(e => e.value)); check(picked.join(',') === 'w06,w07,w08,w09,w10', `チーム対抗クイズにはエクザム関連の5問が自動で選ばれる（${picked.join(',')}）`); }
+  await admin.click('[data-act="announce"]'); await sleep(3500);
+  await admin.click('[data-act="start"]'); await sleep(4300);
+  const st5 = await get('state');
+  check(st5.game === 'tquiz' && st5.round === 5, 'GAME 5 はチーム対抗クイズ');
+  for (let i = 0; i < 2; i++) {
+    await admin.click('[data-act="quizNext"]');
+    check(await waitFor(async () => { const pr = await get(`prog/${st5.runId}`); return Object.values(st5.reps).every(u => pr?.[u]?.['q' + i]); }, 26000), `チーム対抗 第${i + 1}問：ダミー全員が回答`);
+    await admin.click('[data-act="quizReveal"]'); await sleep(600);
+  }
+  await admin.click('[data-act="finish"]'); await sleep(300);
+  await admin.click('[data-act="publish"]'); await sleep(400);
+  const r5 = await get('results/r5');
+  check(r5 && Object.values(r5.rows).every(r => r.pts === (Number(r.correct) || 0) * 30), 'チーム対抗クイズの得点＝正解数×30点');
+  await admin.click('[data-act="final"]'); await sleep(400);
   check((await get('state/phase')) === 'final', '総合結果まで進む');
   await sleep(9000);
   await shot(helper, 'R6-helper-final__iPhoneSE', true);
