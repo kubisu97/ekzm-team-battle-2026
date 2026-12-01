@@ -1,6 +1,6 @@
 // 参加者画面・管理画面で共通の表示部品
-import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, orderRows, computeTotals, overallRanking } from './logic.js?v=10';
-import { sfx, confetti, vibrate } from './fx.js?v=10';
+import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, TOTAL_ROUNDS, TQUIZ_PTS_DEFAULT, orderRows, computeTotals, overallRanking } from './logic.js?v=11';
+import { sfx, confetti, vibrate } from './fx.js?v=11';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -64,7 +64,7 @@ export function explainSlideHTML(sl) {
 export const explainName = key => key === 'opening' ? '大会の説明' : `GAME ${GAMES[key]?.num || ''} ${GAMES[key]?.title || ''}の説明`;
 
 /** ゲームの遊び方（手順・順位の決め方・注意） */
-export function howtoHTML(key, { mult = 1, role = 'all', open = false } = {}) {
+export function howtoHTML(key, { mult = 1, role = 'all', open = false, tquizPts = TQUIZ_PTS_DEFAULT } = {}) {
   const g = GAMES[key];
   if (!g) return '';
   // 手順（3ステップ）は常に表示。細かいルールは「くわしく」に畳んで、画面を短くする
@@ -74,13 +74,13 @@ export function howtoHTML(key, { mult = 1, role = 'all', open = false } = {}) {
       <div class="infobox"><span class="k">順位の決め方</span>${esc(g.judge)}</div>
       ${key !== 'iai' ? `<div class="infobox"><span class="k">ポイント</span>${esc(g.tips)}</div>` : ''}
       ${role !== 'rep' ? `<div class="infobox"><span class="k">観戦する人は</span>${esc(g.spec)}</div>` : ''}
-      <div class="infobox"><span class="k">得点${Number(mult) > 1 ? `（このゲームは${mult}倍）` : ''}</span>${pointsHTML(mult)}</div>
+      <div class="infobox"><span class="k">得点${Number(mult) > 1 ? `（このゲームは${mult}倍）` : ''}</span>${key === 'tquiz' ? `<p class="tq-pts">正解1問ごとに <b>${(Number(tquizPts) || TQUIZ_PTS_DEFAULT) * (Number(mult) || 1)}点</b></p>` : pointsHTML(mult)}</div>
     </details>`;
 }
 
-/** 4ゲームの進み具合 */
+/** ゲームの進み具合 */
 export function progressHTML(round, phase) {
-  return `<div class="progress" aria-label="4ゲーム中${round}ゲーム目"><em>GAME</em>${[1, 2, 3, 4].map(n => {
+  return `<div class="progress" aria-label="${TOTAL_ROUNDS}ゲーム中${round}ゲーム目"><em>GAME</em>${Array.from({ length: TOTAL_ROUNDS }, (_, i) => i + 1).map(n => {
     const cls = n < round || (n === round && (phase === 'results' || phase === 'final')) ? 'done' : n === round ? 'cur' : '';
     return `<span class="${cls}">${n}</span>`;
   }).join('')}</div>`;
@@ -95,9 +95,9 @@ export function nowHTML({ tag = 'いま', title, sub = '', kind = '' }) {
 export function helpHTML() {
   return `${head('How to play', 'EKZM TEAM BATTLE の遊び方')}
     <ol class="howto">${OVERVIEW.flow.map(h => `<li>${h}</li>`).join('')}</ol>
-    <h3>得点</h3>${pointsHTML(1)}<p class="fine">${esc(OVERVIEW.scoring)} 最終ゲームは得点2倍です。</p>
-    <h3>4つのゲーム</h3>
-    ${Object.values(GAMES).map(g => `<div class="game-mini"><p>${gameTag(g.key)}<b>${esc(g.title)}</b></p><p class="muted" style="margin:0">${esc(g.lead)}。${esc(g.judge)}</p></div>`).join('')}
+    <h3>得点</h3>${pointsHTML(1)}<p class="fine">${esc(OVERVIEW.scoring)}</p>
+    <h3>${TOTAL_ROUNDS}つのゲーム</h3>
+    ${ROUND_GAMES.map(k => GAMES[k]).map(g => `<div class="game-mini"><p>${gameTag(g.key)}<b>${esc(g.title)}</b></p><p class="muted" style="margin:0">${esc(g.lead)}。${esc(g.judge)}</p></div>`).join('')}
     <h3>困ったときは</h3>
     <ul class="checklist">${OVERVIEW.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
 }
@@ -176,7 +176,7 @@ export function scoreboardHTML(results, adjust, { me = null, title = '総合ラ�
   const max = Math.max(1, ...ranking.map(r => r.pts));
   const played = Object.keys(results || {}).length;
   return `<section class="card scoreboard ${compact ? 'compact' : ''}">
-    ${head('Ranking', esc(title), `<span class="chip">${played}/4 ゲーム終了</span>`)}
+    ${head('Ranking', esc(title), `<span class="chip">${played}/${TOTAL_ROUNDS} ゲーム終了</span>`)}
     <ol class="ranklist">${ranking.map(r => `
       <li class="rankrow ${me === r.team ? 'me' : ''}" style="${tvars(r.team)}">
         <span class="rk">${r.rank}<small>位</small></span>
@@ -197,7 +197,7 @@ export function teamStripHTML(cells, { me = null, title = '' } = {}) {
 export function rankStripHTML(results, adjust, { me = null, title = '総合順位' } = {}) {
   const ranking = overallRanking(computeTotals(results, adjust));
   const played = Object.keys(results || {}).length;
-  return teamStripHTML(ranking.map(r => ({ t: r.team, top: `${r.rank}位`, sub: `${r.pts}pt`, cls: r.rank === 1 ? 'top' : '' })), { me, title: `${title}<span>${played}/4 ゲーム終了</span>` });
+  return teamStripHTML(ranking.map(r => ({ t: r.team, top: `${r.rank}位`, sub: `${r.pts}pt`, cls: r.rank === 1 ? 'top' : '' })), { me, title: `${title}<span>${played}/${TOTAL_ROUNDS} ゲーム終了</span>` });
 }
 
 /** ラウンド結果の発表演出（全端末で revealAt に合わせて同時に進行） */
@@ -207,8 +207,8 @@ export function mountRoundReveal(host, { be, result, round, results, adjust, rev
   const seq = [...rows].reverse(); // 下位から発表
   host.innerHTML = `<section class="card reveal-card">
       <div class="reveal-title"><span class="label">Result</span>
-      <h2>${gameTag(result.game)}${esc(game.title || '')} 結果発表${Number(result.mult) > 1 ? '<span class="x2">得点2倍</span>' : ''}</h2>
-      <p class="fine">5位から順に発表。「+」はこのゲームの得点です。</p></div>
+      <h2>${gameTag(result.game)}${esc(game.title || '')} 結果発表${Number(result.mult) > 1 ? `<span class="x2">得点${result.mult}倍</span>` : ''}</h2>
+      <p class="fine">${result.game === 'tquiz' ? '正解数の少ないチームから順に発表。「+」は正解1問ごとの得点の合計です。' : '5位から順に発表。「+」はこのゲームの得点です。'}</p></div>
       <ol class="reveal-list">${seq.map(r => `
         <li class="reveal-item ${r.rank === 1 ? 'first' : ''} ${me === r.team ? 'me' : ''}" style="${tvars(r.team)}">
           <span class="rk">${r.rank ? `${r.rank}<small>位</small>` : '<small>失格</small>'}</span>
@@ -250,7 +250,7 @@ export function mountFinalReveal(host, { be, results, adjust, revealAt, members 
   const champs = ranking.filter(r => r.rank === 1);
   const memberNames = t => { const ns = Object.values(members || {}).filter(m => m.team === t).map(m => m.name); return ns.map((n, i) => `<span class="seg">${esc(n)}${i < ns.length - 1 ? '・' : ''}</span>`).join(''); };
   host.innerHTML = `<section class="card final-card">
-      <div class="reveal-title"><span class="label">Final Result</span><h2>総合結果発表</h2><p class="fine">4ゲームの合計点で、5位から順に発表します。</p></div>
+      <div class="reveal-title"><span class="label">Final Result</span><h2>総合結果発表</h2><p class="fine">${TOTAL_ROUNDS}ゲームの合計点で、5位から順に発表します。</p></div>
       <ol class="reveal-list final">${seq.map(r => `
         <li class="reveal-item ${r.rank === 1 ? 'first' : ''} ${me === r.team ? 'me' : ''}" style="${tvars(r.team)}">
           <span class="rk">${r.rank}<small>位</small></span>${teamBadge(r.team)}
