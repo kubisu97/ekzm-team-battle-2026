@@ -1,9 +1,9 @@
 // 通しテスト用：疑似参加者（ボット）とセキュリティ検査
 // 管理者でログイン済みのブラウザでのみ動作する（admin.html で先にログイン）
-import { createBackend, errMsg } from './db.js?v=10';
-import * as L from './logic.js?v=10';
-import { joinTeam, submitResult, markProg, sendLive } from './actions.js?v=10';
-import { $, esc } from './ui.js?v=10';
+import { createBackend, errMsg } from './db.js?v=11';
+import * as L from './logic.js?v=11';
+import { joinTeam, submitResult, markProg, sendLive } from './actions.js?v=11';
+import { $, esc } from './ui.js?v=11';
 
 const log = (msg, cls = '') => {
   const el = document.createElement('div');
@@ -60,11 +60,11 @@ class Bot {
       this.timers.push(setTimeout(() => markProg(this.be, run, 'ok'), 300 + Math.random() * 1500));
     }
     if (st.phase === 'running') {
-      if (st.game === 'quiz') {
+      if (L.isQuizGame(st.game)) {
         const q = st.quiz || {};
         if (q.key && q.open && !this.done.has(run + ':' + q.key)) {
           this.done.add(run + ':' + q.key);
-          const think = 1200 + Math.random() * 7000;
+          const think = 1200 + Math.random() * (L.quizLimitOf(st.game) * 0.5);
           this.at(Number(q.at) + think, async () => {
             await markProg(this.be, run, 'g' + q.idx);
             this.submit(run, q.key, { v: Math.round(think), c: Math.floor(Math.random() * 4) });
@@ -193,7 +193,7 @@ async function duplicateTest() {
   // 代表者になっているボットが、同じラウンドで2回目の送信をして拒否されるかを確認
   const st = await adminBe.get('state');
   const rep = bots.find(b => st?.repOf?.[b.uid]);
-  if (!rep || st.phase !== 'running' || st.game === 'quiz') { log('二重送信テストは、ボットが代表の「20秒/数字タッチ/連打」の対戦中に実行してください', 'ng'); return; }
+  if (!rep || st.phase !== 'running' || L.isQuizGame(st.game)) { log('二重送信テストは、ボットが代表の「20秒/数字タッチ/連打」の対戦中に実行してください', 'ng'); return; }
   const has = await rep.be.get(`subs/${st.runId}/${rep.uid}/res`);
   if (!has) { log('まだ1回目の送信が済んでいません。少し待ってから実行してください', 'ng'); return; }
   $('#secRows').innerHTML = '';
