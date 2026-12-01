@@ -111,7 +111,7 @@ const explainText = p => p.evaluate(() => document.querySelector('#explain')?.in
   await admin.click('[data-act="explainOpen"][data-key="ten"]'); await sleep(400);
   for (let i = 0; i < 3; i++) { await admin.click('[data-act="explainMove"][data-d="1"]'); await sleep(250); }
   await sleep(300);
-  check((await explainText(P.A.p)).includes('代表者は前へ'), '準備中は最終ページが「代表者は前へ」になる');
+  { const t = await explainText(P.A.p); check(t.includes('準備OK') && t.includes('席のまま') && !t.includes('前へ'), '準備中の最終ページは「席のままで準備OK」（前に出ない）'); }
   await P.A.p.click('#explainClose'); await sleep(300);
   check(!(await P.A.p.$('#explain')), '代表者は自分の画面だけ閉じられる');
   await P.A.p.click('#okBtn'); await sleep(300);
@@ -130,8 +130,8 @@ const explainText = p => p.evaluate(() => document.querySelector('#explain')?.in
   check(!(await get('state/explain')), '次のゲームへ進むと説明は残らない');
   const gtxt = await admin.textContent('.explain-ctl');
   check(gtxt.includes('早押しクイズ') && !gtxt.includes('大会の説明を始める'), '2ゲーム目以降はそのゲームの説明ボタンが主');
-  // 解説つきの問題（Web制作 w01〜）が1問目に来るよう、順番を決めて選ぶ（エクザム関連は解説なし）
-  for (let i = 1; i <= 7; i++) { await admin.click(`.qp[value="w0${i}"]`); await sleep(120); }
+  // 早押しクイズには、解説つきの Web制作 5問（w01〜w05）が自動で選ばれている（エクザム関連はチーム対抗クイズ用）
+  { const picked = await admin.$$eval('.qp:checked', els => els.map(e => e.value)); check(picked.join(',') === 'w01,w02,w03,w04,w05', `GAME 2 は Web制作の5問が自動で選ばれる（${picked.join(',')}）`); }
   for (const t of TEAMS) await P[t].p.evaluate(() => document.querySelector('#pickBtn')?.click());
   await sleep(500);
   await admin.click('[data-act="announce"]'); await sleep(500);
