@@ -1,7 +1,7 @@
 // リハーサルモード：管理画面だけで「ダミー参加者」を動かし、1人でも本番と同じ流れを試せるようにする。
 // ダミーは参加者アカウントを作らず、管理者の権限で書き込む（uid が 'rh_' で始まるものがダミー）。
 // ダミーを動かすのは、リハーサルを開始した管理画面（開いている間だけ動く）。
-import * as L from './logic.js?v=10';
+import * as L from './logic.js?v=11';
 
 export const isDummy = uid => String(uid || '').startsWith('rh_');
 export const RH_PREFIX = 'rh_';
@@ -147,10 +147,10 @@ export function createDriver(be, D, { onError = () => {} } = {}) {
     }
     for (const u of Object.values(st.reps || {})) {
       if (!isDummy(u)) continue;
-      if (st.game === 'quiz') {
+      if (L.isQuizGame(st.game)) {
         const q = st.quiz || {};
         if (!q.key || !q.open) continue;
-        const think = Math.round(rand(1500, 10000));
+        const think = Math.round(rand(1500, L.quizLimitOf(st.game) * 0.67));
         once(`q|${run}|${q.key}|${u}`, Number(q.at) + think - be.serverNow(), async () => {
           const cur = D.state?.quiz;
           if (!stillRunning(run) || cur?.key !== q.key || !cur.open) return;
