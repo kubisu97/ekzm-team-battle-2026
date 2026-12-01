@@ -1,14 +1,14 @@
 // 参加者・観戦画面
-import { createBackend, errMsg } from './db.js?v=10';
-import * as L from './logic.js?v=10';
-import { joinTeam, submitResult, markProg, sendLive, startPresence } from './actions.js?v=10';
-import { sfx, vibrate, flash, wantAwake, isMuted, setMuted, confetti } from './fx.js?v=10';
+import { createBackend, errMsg } from './db.js?v=11';
+import * as L from './logic.js?v=11';
+import { joinTeam, submitResult, markProg, sendLive, startPresence } from './actions.js?v=11';
+import { sfx, vibrate, flash, wantAwake, isMuted, setMuted, confetti } from './fx.js?v=11';
 import {
   $, esc, tvars, teamBadge, toast, perfAt, waitUntil, countdownOverlay,
   scoreboardHTML, mountRoundReveal, mountFinalReveal, rosterHTML, teamStripHTML, rankStripHTML,
   head, gameTag, cubeSVG, ICON, howtoHTML, pointsHTML, openHelp, progressHTML, nowHTML,
   explainSlideHTML, explainName,
-} from './ui.js?v=10';
+} from './ui.js?v=11';
 
 const params = new URLSearchParams(location.search);
 const slotParam = (params.get('p') || '').replace(/[^\w-]/g, '').slice(0, 12);
@@ -141,7 +141,7 @@ function render() {
 const cheer = { run: null, mine: {}, sent: {}, totals: {}, loaded: false, last: 0, timer: 0, off: null, pops: 0 };
 const cheerActive = () => {
   const st = S.state;
-  return !!(st && st.phase === 'running' && st.runId && me() && !isRep() && S.runLoaded && Object.keys(st.reps || {}).length && (st.game !== 'quiz' || st.quiz?.open));
+  return !!(st && st.phase === 'running' && st.runId && me() && !isRep() && S.runLoaded && Object.keys(st.reps || {}).length && (!L.isQuizGame(st.game) || st.quiz?.open));
 };
 function syncCheer() {
   const st = S.state;
@@ -315,7 +315,7 @@ function paintExplain() {
     explainShown = null;
     return;
   }
-  const slides = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(S.config) });
+  const slides = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(S.config), tquizPts: L.tquizPtsOf(S.config) });
   if (!slides.length) return;
   const page = Math.min(Math.max(Number(ex.page) || 0, 0), slides.length - 1);
   const k = `${ex.key}|${page}|${slides.length}|${st.phase}|${isRep() ? 'rep' : ''}|${S.prog?.[uid]?.ok ? 'ok' : ''}|${myTeamPicked() ? 'p' : ''}`;
@@ -372,12 +372,22 @@ function paintNow() {
   } else if (kind === 'ready' && st) {
     if (isRep()) h = S.prog?.[uid]?.ok
       ? nowHTML({ tag: 'あなたが代表', title: '準備OK！ スタートの合図を待とう', sub: 'この画面を閉じずにそのまま持っていてください', kind: 'mine' })
-      : nowHTML({ tag: 'いまやること', title: '前に出て「準備OK」を押そう', sub: 'あなたがこのゲームの代表です', kind: 'act' });
+      : nowHTML({ tag: 'いまやること', title: '席のままで「準備OK」を押そう', sub: 'あなたがこのゲームの代表です', kind: 'act' });
     else h = nowHTML({ tag: '観戦', title: '今回は観戦。何もしなくてOK', sub: 'このまま画面を開いておくと試合が見られます', kind: 'wait' });
+  } else if (kind === 'run' && !isRep() && st?.game === 'tquiz') {
+    const myRep = st.reps?.[m?.team];
+    const repName = myRep ? esc(S.members?.[myRep]?.name || '代表') : '';
+    h = st.quiz?.open
+      ? nowHTML({ tag: '相談タイム', title: 'チームで相談して答えを決めよう', sub: myRep ? `答えをタップするのは代表の${repName}さん` : 'このゲームは相談OK。タップするのは代表者です', kind: 'act' })
+      : st.quiz?.reveal != null
+        ? nowHTML({ tag: '正解発表', title: '各チームの結果をチェック', sub: '次の問題も、チームみんなで考えよう', kind: 'wait' })
+        : nowHTML({ tag: 'もうすぐ', title: 'まもなく問題が出ます', sub: '問題が出たら、チームで相談してOK', kind: 'wait' });
+  } else if (kind === 'run' && !isRep() && st?.game === 'quiz' && st.quiz?.open) {
+    h = nowHTML({ tag: '観戦中', title: '答えは教えないで、応援しよう', sub: 'このゲームは代表者が1人で回答。下の応援ボタンで「がんばれ！」', kind: 'act' });
   } else if (kind === 'run' && !isRep() && st?.game === 'quiz' && !st.quiz?.open) {
     h = st.quiz?.reveal != null
       ? nowHTML({ tag: '正解発表', title: '各チームの結果をチェック', sub: '次の問題が出たら、また応援ボタンで応援しよう', kind: 'wait' })
-      : nowHTML({ tag: '観戦中', title: 'まもなく問題が出ます', sub: '問題が出ている間は、応援ボタンで応援できます', kind: 'wait' });
+      : nowHTML({ tag: '観戦中', title: 'まもなく問題が出ます', sub: '代表者が1人で答えます。答えは教えないでね', kind: 'wait' });
   } else if (kind === 'run' && !isRep()) {
     h = nowHTML({ tag: '観戦中', title: '下の応援ボタンで「がんばれ！」を送ろう', sub: 'どのチームにも何回でもOK。たくさん押すと……？', kind: 'act' });
   } else if (kind === 'judging') {
@@ -420,7 +430,7 @@ function mountJoin() {
       ${cubeSVG(110)}
       <div class="eyebrow">2026.12.18 Year-end party</div>
       <h2 class="title-xl">チーム対抗<br>ゲーム大会</h2>
-      <p class="muted">5チームに分かれて、4つのゲームで対決します。</p>
+      <p class="muted">5チームに分かれて、${L.TOTAL_ROUNDS}つのゲームで対決します。</p>
       <div class="field-step" id="stepName"><i>1</i><span class="nw">名前を入力</span><small>ニックネームOK・16文字まで</small></div>
       <input id="nameIn" class="input" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="例：くりす">
       <div class="field-step" id="stepTeam"><i>2</i><span class="nw">自分のチームをタップ</span></div>
@@ -431,7 +441,7 @@ function mountJoin() {
     <section class="card slim">
       <details class="more"><summary>参加のながれ・得点・注意事項を見る</summary>
         <ol class="howto">${L.OVERVIEW.flow.map(h => `<li>${h}</li>`).join('')}</ol>
-        <div class="infobox"><span class="k">得点</span>各ゲームの順位で得点が入り、4ゲームの合計で総合優勝が決まります（最終ゲームは2倍）。${pointsHTML(1)}</div>
+        <div class="infobox"><span class="k">得点</span>各ゲームの順位で得点が入り、${L.TOTAL_ROUNDS}ゲームの合計で総合優勝が決まります（最後のチーム対抗クイズは、正解1問ごとに${L.tquizPtsOf(S.config)}点）。${pointsHTML(1)}</div>
         <ul class="checklist">${L.OVERVIEW.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
         <p class="fine">ルールは各ゲームの前に画面に出ます。右上の「?」でいつでも見られます。同じスマホ・同じブラウザなら、閉じても続きから参加できます。</p>
       </details>
@@ -520,18 +530,18 @@ function mountLobby() {
         ${pickButtonsHTML(myPick, played, busy)}
         <ul class="pick-members" aria-label="チームのメンバー">${mates.map(x => `<li class="${x.uid === myPick ? 'picked' : ''} ${x.uid === uid ? 'me' : ''}">${esc(x.name)}${S.used?.[x.uid] ? ` <small class="played">出場${Object.keys(S.used[x.uid]).length}回</small>` : ' <small class="fresh">未出場</small>'}</li>`).join('')}</ul>
         <details class="more" id="pickMore" ${pickMoreOpen ? 'open' : ''}><summary>代表者の決め方・参加メンバー（${Object.keys(S.members || {}).length}人）</summary>
-          <div class="infobox">決まるとチーム全員の画面に名前が出ます。取り消すときは本人が「やっぱり辞退する」、交代するときは新しく出る人が「代わりにわたしが出る」を押します。4ゲームで全員が1回ずつ出るのが目安です。</div>
+          <div class="infobox">決まるとチーム全員の画面に名前が出ます。取り消すときは本人が「やっぱり辞退する」、交代するときは新しく出る人が「代わりにわたしが出る」を押します。代表はなるべく交代して、全員が1回は出るのが目安です。</div>
           ${rosterHTML(S.members, { me: uid, used: S.used })}
         </details>
       </section>`;
     $('#pickMore')?.addEventListener('toggle', e => { pickMoreOpen = e.target.open; });
-    if (howKey !== gk + st.mult + st.round) {
-      howKey = gk + st.mult + st.round;
+    if (howKey !== gk + st.mult + st.round + ':' + L.tquizPtsOf(S.config)) {
+      howKey = gk + st.mult + st.round + ':' + L.tquizPtsOf(S.config);
       $('#lobbyMain').innerHTML = `
         <section class="card next-card">
-          <h2 class="title-md"><span class="label">Next</span>${gameTag(gk)}${esc(g.title)}${Number(st.mult) > 1 ? '<span class="x2">得点2倍</span>' : ''}</h2>
+          <h2 class="title-md"><span class="label">Next</span>${gameTag(gk)}${esc(g.title)}${Number(st.mult) > 1 ? `<span class="x2">得点${st.mult}倍</span>` : ''}</h2>
           <p class="muted lead1">${esc(g.lead)}</p>
-          <details class="more"><summary>遊び方を見る</summary>${howtoHTML(gk, { mult: st.mult })}</details>
+          <details class="more"><summary>遊び方を見る</summary>${howtoHTML(gk, { mult: st.mult, tquizPts: L.tquizPtsOf(S.config) })}</details>
         </section>`;
     }
     const totals = hasResults ? L.computeTotals(S.results, S.adjust) : {};
@@ -570,11 +580,19 @@ function repsListHTML(st, statusFn) {
 function gameIntroHTML(st, role = 'all') {
   const g = L.GAMES[st.game];
   return `<section class="card next-card game-intro">
-    <div class="next-top"><span class="label">Game ${gameNo(st)} / 4</span>${progressHTML(st.round, st.phase)}</div>
-    <h2 class="title-md">${gameTag(st.game)}${esc(g.title)}${Number(st.mult) > 1 ? '<span class="x2">得点2倍</span>' : ''}</h2>
+    <div class="next-top"><span class="label">Game ${gameNo(st)} / ${L.TOTAL_ROUNDS}</span>${progressHTML(st.round, st.phase)}</div>
+    <h2 class="title-md">${gameTag(st.game)}${esc(g.title)}${Number(st.mult) > 1 ? `<span class="x2">得点${st.mult}倍</span>` : ''}</h2>
     <p class="muted lead1">${esc(g.lead)}</p>
-    <details class="more"><summary>遊び方を見る</summary>${howtoHTML(st.game, { mult: st.mult, role })}</details>
+    ${role === 'rep' ? '' : quizRuleHTML(st.game, false)}
+    <details class="more"><summary>遊び方を見る</summary>${howtoHTML(st.game, { mult: st.mult, role, tquizPts: L.tquizPtsOf(S.config) })}</details>
   </section>`;
+}
+
+/** クイズの相談ルール（早押し＝相談禁止 / チーム対抗＝相談OK）をひと目で分かるように出す */
+function quizRuleHTML(game, asRep) {
+  if (game === 'quiz') return `<p class="q-rule ng">${asRep ? '<b>チームに相談せず、1人で答えます。</b>' : '<b>相談・ヒントは禁止！</b> 代表者が1人で答えます。答えは教えないでね。'}</p>`;
+  if (game === 'tquiz') return `<p class="q-rule ok">${asRep ? '<b>チームで相談OK！</b> 決まった答えをあなたがタップします。' : '<b>チームで相談OK！</b> 問題はみんなのスマホにも出ます。代表者に答えを伝えよう。'}</p>`;
+  return '';
 }
 
 /** 今回の代表者（5チームを1行で） */
@@ -599,7 +617,7 @@ function mountReady() {
       ? `<section class="card you-rep" style="${tvars(me().team)}">
           <div class="pick-head">${teamBadge(me().team)}<b>あなたが代表です</b><span class="chip ${okMine ? 'ok' : 'warn'}">${okMine ? '準備OK' : '準備中'}</span></div>
           <ul class="checklist tight">
-            <li>司会者の近くに出る</li>
+            <li>${st.game === 'quiz' ? '席のままでOK・<b>1人で答える（相談なし）</b>' : st.game === 'tquiz' ? '席のままでOK・<b>チームで相談してOK</b>' : '席のままでOK（前に出なくて大丈夫）'}</li>
             <li>マナーモードを解除して、スマホを縦に持つ</li>
             <li>始まったら画面を閉じない・再読み込みしない</li>
           </ul>
@@ -623,15 +641,15 @@ function mountReady() {
 // ---------- 代表者：ゲーム ----------
 function mountRep() {
   const st = S.state;
-  const done = st.game === 'quiz' ? false : !!S.mine?.res;
+  const done = L.isQuizGame(st.game) ? false : !!S.mine?.res;
   const started = !!S.prog?.[uid]?.go;
-  if (done) return submittedView('記録しました', '結果は全チームそろってから、みんなの画面で同時に発表されます。席に戻って待ちましょう。');
-  if (st.game !== 'quiz' && started) return lockedView('go');
+  if (done) return submittedView('記録しました', '結果は全チームそろってから、みんなの画面で同時に発表されます。そのまま席で待ちましょう。');
+  if (!L.isQuizGame(st.game) && started) return lockedView('go');
   if (st.game === 'ten') return tenRep(st);
   if (st.game === 'iai') return iaiRep(st);
   if (st.game === 'touch') return touchRep(st);
   if (st.game === 'tap') return tapRep(st);
-  if (st.game === 'quiz') return quizRep(st);
+  if (L.isQuizGame(st.game)) return quizRep(st);
   return simple(loadingHTML('…'));
 }
 
@@ -935,15 +953,17 @@ function specTouch(stage, st) {
 }
 
 function quizRep(st) {
+  const g = L.GAMES[st.game];
+  const sec = L.quizLimitOf(st.game) / 1000;
   app.innerHTML = `<section class="game game-quiz">
-      <div class="game-top one"><span class="label">Game ${gameNo(st)} ・ 代表者</span><h2>早押しクイズ</h2></div>
+      <div class="game-top one"><span class="label">Game ${gameNo(st)} ・ 代表者</span><h2>${esc(g.title)}</h2></div>
       <div id="qBox"></div>
     </section>`;
   const box = $('#qBox');
   let curKey = '__init__';
   let qctl = null;
   let introDone = false;
-  const cancelIntro = countdownOverlay(app, goTime(st), { label: '早押しクイズ', sub: '問題が出たら、正しいと思う答えをタップ。回答は1回だけ', onGo() { introDone = true; sfx.go(); paint(); } });
+  const cancelIntro = countdownOverlay(app, goTime(st), { label: g.title, sub: st.game === 'tquiz' ? 'チームで相談して、決まった答えをタップ。回答は1回だけ' : '問題が出たら、1人で考えて答えをタップ。回答は1回だけ', onGo() { introDone = true; sfx.go(); paint(); } });
   function paint() {
     const q = S.state?.quiz || {};
     if (!introDone) return;
@@ -951,7 +971,7 @@ function quizRep(st) {
       qctl?.destroy?.();
       curKey = q.key;
       qctl = q.key ? mountQuestion(box, q, true) : null;
-      if (!q.key) box.innerHTML = `<div class="q-wait"><span class="label">Stand by</span><p>まもなく <b>第1問</b> です。<br>司会者が出題すると、ここに問題と4つの答えが出ます。</p><p class="fine">全${q.total || L.QUIZ_DEFAULT_COUNT}問・1問15秒・回答は1問につき1回だけ</p></div>`;
+      if (!q.key) box.innerHTML = `<div class="q-wait"><span class="label">Stand by</span><p>まもなく <b>第1問</b> です。<br>司会者が出題すると、ここに問題と4つの答えが出ます。</p><p class="fine">全${q.total || L.QUIZ_DEFAULT_COUNT}問・1問${sec}秒・回答は1問につき1回だけ</p></div>`;
     } else qctl?.update?.();
   }
   return { update: paint, destroy() { cancelIntro(); qctl?.destroy?.(); } };
@@ -973,6 +993,7 @@ function mountQuestion(box, q, asRep) {
   const i = Number(q.idx);
   const key = q.key;
   const total = q.total || L.QUIZ_DEFAULT_COUNT;
+  const limit = L.quizLimitOf(st.game);
   box.innerHTML = `<div class="q-card">
       <div class="q-head"><span class="q-no">Q${i + 1}<small>/${total}</small></span><span class="q-timer"><i id="qTimeBar"></i></span></div>
       <div class="q-text" id="qText">　</div>
@@ -989,12 +1010,12 @@ function mountQuestion(box, q, asRep) {
     t0 = now;
     textEl.textContent = q.q?.text || '';
     choicesEl.innerHTML = L.arr(q.q?.choices).map((c, k) => `<button class="q-choice c${k}" data-k="${k}" ${asRep && !answered && !locked ? '' : 'disabled'}><span class="q-mark">${'ABCD'[k]}</span><span>${esc(c)}</span></button>`).join('');
-    if (asRep && !answered && !locked) { markProg(be, st.runId, 'g' + i); hint.textContent = '正しいと思う答えをタップ（1回だけ・変更不可）'; }
+    if (asRep && !answered && !locked) { markProg(be, st.runId, 'g' + i); hint.textContent = st.game === 'tquiz' ? 'チームで相談して、決まった答えをタップ（1回だけ・変更不可）' : '1人で考えてタップ（相談なし・1回だけ・変更不可）'; }
     if (locked) hint.textContent = 'この問題は表示中に再読み込みされたため回答できません（無回答扱い）';
     if (answered) markChosen();
     const loop = () => {
-      const left = Math.max(0, L.QUIZ_LIMIT - (performance.now() - t0));
-      tbar.style.width = (left / L.QUIZ_LIMIT) * 100 + '%';
+      const left = Math.max(0, limit - (performance.now() - t0));
+      tbar.style.width = (left / limit) * 100 + '%';
       if (left <= 0) {
         if (asRep && !answered && !locked && S.state?.quiz?.open) answer(-1, null);
         return;
@@ -1018,10 +1039,10 @@ function mountQuestion(box, q, asRep) {
     if (answered || t0 == null) return;
     answered = true;
     myChoice = k;
-    const ms = k === -1 ? L.QUIZ_LIMIT : Math.round(evTime(e) - t0);
+    const ms = k === -1 ? limit : Math.round(evTime(e) - t0);
     sfx.choose(); vibrate(30);
     markChosen();
-    submitResult(be, st.runId, key, { v: Math.max(0, Math.min(L.QUIZ_LIMIT, ms)), c: k })
+    submitResult(be, st.runId, key, { v: Math.max(0, Math.min(limit, ms)), c: k })
       .catch(err => { hint.textContent = '送信できませんでした：' + errMsg(err); });
   }
   choicesEl.addEventListener('pointerdown', e => {
@@ -1073,7 +1094,7 @@ function mountSpectator() {
   const st = S.state;
   const g = L.GAMES[st.game];
   app.innerHTML = `<section class="card slim spec-head">
-      <div class="spec-line"><span class="label">Live ${gameNo(st)}/4</span><b>${gameTag(st.game)}${esc(g.title)}</b>${Number(st.mult) > 1 ? '<span class="x2">得点2倍</span>' : ''}</div>
+      <div class="spec-line"><span class="label">Live ${gameNo(st)}/${L.TOTAL_ROUNDS}</span><b>${gameTag(st.game)}${esc(g.title)}</b>${Number(st.mult) > 1 ? `<span class="x2">得点${st.mult}倍</span>` : ''}</div>
     </section>
     <section class="game spec spec-${st.game}" id="specStage"></section>
     ${st.game === 'ten' || st.game === 'iai' ? '<section class="card slim" id="specReps"></section>' : ''}`;
@@ -1186,15 +1207,16 @@ function specTap(stage, st) {
 function specQuiz(stage, st) {
   stage.innerHTML = `<div id="sQ"></div>`;
   const box = $('#sQ', stage);
+  const sec = L.quizLimitOf(st.game) / 1000;
   let cur = '__init__', qctl = null, intro = false;
-  const cancel = countdownOverlay(stage, goTime(st), { label: '早押しクイズ', onGo() { intro = true; sfx.go(); paint(); } });
+  const cancel = countdownOverlay(stage, goTime(st), { label: L.GAMES[st.game].title, onGo() { intro = true; sfx.go(); paint(); } });
   function paint() {
     if (!intro) return;
     const q = S.state?.quiz || {};
     if (q.key !== cur) {
       qctl?.destroy?.(); cur = q.key;
       qctl = q.key ? mountQuestion(box, q, false) : null;
-      if (!q.key) box.innerHTML = `<div class="q-wait"><span class="label">Stand by</span><p>まもなく <b>第1問</b> です。<br>問題と選択肢はこの画面にも出ます。一緒に考えてみましょう。</p><p class="fine">全${q.total || L.QUIZ_DEFAULT_COUNT}問・1問15秒</p></div>`;
+      if (!q.key) box.innerHTML = `<div class="q-wait"><span class="label">Stand by</span><p>まもなく <b>第1問</b> です。<br>${S.state?.game === 'tquiz' ? '問題と選択肢はこの画面にも出ます。チームで相談して、代表者に答えを伝えよう！' : '問題と選択肢はこの画面にも出ます。心の中で一緒に考えてみましょう（答えは教えないでね）。'}</p><p class="fine">全${q.total || L.QUIZ_DEFAULT_COUNT}問・1問${sec}秒</p></div>`;
     } else qctl?.update?.();
   }
   return {
