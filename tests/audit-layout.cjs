@@ -85,13 +85,15 @@ async function snap(p, step, full = true) {
   await admin.goto(BASE + '/admin.html?mock');
   await admin.fill('#em', 'a@a'); await admin.fill('#pw', 'mock'); await admin.click('#loginForm button');
   await admin.waitForSelector('.tabs');
+  // 受付前（待機画面）→ 司会者の合図で受付開始
+  await admin.waitForSelector('[data-act="openReg"]'); await admin.click('[data-act="openReg"]'); await new Promise(r => setTimeout(r, 300));
   await sleep(400);
   await snap(admin, 'A01-lobby');
   const players = [];
   for (let i = 0; i < 10; i++) {
     const p = await newPage(browser, 'p' + i, DEVICES[i % 5]);
     await p.goto(BASE + `/index.html?mock&p=${i}`);
-    await p.waitForSelector('#nameIn');
+    await p.waitForSelector('#startJoin').then(() => p.click('#startJoin')).then(() => p.waitForSelector('#nameIn'));
     if (i < 5) await snap(p, 'P01-join');
     await p.fill('#nameIn', i === 0 ? 'ながいなまえのひと' : `参加者${i + 1}`);
     await p.click(`.team-btn[data-team="${TEAMS[i % 5]}"]`);
