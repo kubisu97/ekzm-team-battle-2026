@@ -21,7 +21,7 @@ const uidOf = p => p.evaluate(() => { for (let i = 0; i < sessionStorage.length;
 async function join(browser, key, name, team, device) {
   const p = await newPage(browser, key, device);
   await p.goto(BASE + `/index.html?mock&p=${key}`);
-  await p.waitForSelector('#nameIn');
+  await p.waitForSelector('#startJoin').then(() => p.click('#startJoin')).then(() => p.waitForSelector('#nameIn'));
   await p.fill('#nameIn', name); await p.click(`.team-btn[data-team="${team}"]`); await p.click('#joinBtn');
   await p.waitForSelector('#lobbyMain');
   return { p, uid: await uidOf(p) };
@@ -35,6 +35,8 @@ async function join(browser, key, name, team, device) {
   await admin.goto(BASE + '/admin.html?mock');
   await admin.fill('#em', 'a@a'); await admin.fill('#pw', 'mock'); await admin.click('#loginForm button');
   await admin.waitForSelector('.tabs');
+  // 受付前（待機画面）→ 司会者の合図で受付開始
+  await admin.waitForSelector('[data-act="openReg"]'); await admin.click('[data-act="openReg"]'); await new Promise(r => setTimeout(r, 300));
   const R = {};
   for (const t of TEAMS) R[t] = await join(browser, 'r' + t, `代表${t}`, t, 'iPhone 13');
   const S1 = await join(browser, 's1', '観戦いち', 'A', 'iPhone SE');
