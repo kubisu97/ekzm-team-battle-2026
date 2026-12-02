@@ -33,6 +33,8 @@ const overflowX = p => p.evaluate(() => document.documentElement.scrollWidth > M
   await admin.goto(BASE + '/admin.html?mock');
   await admin.fill('#em', 'a@a'); await admin.fill('#pw', 'mock'); await admin.click('#loginForm button');
   await admin.waitForSelector('.tabs');
+  // 受付前（待機画面）→ 司会者の合図で受付開始
+  await admin.waitForSelector('[data-act="openReg"]'); await admin.click('[data-act="openReg"]'); await new Promise(r => setTimeout(r, 300));
   await admin.click('[data-tab="quiz"]'); await admin.click('[data-act="sampleQuiz"]'); await sleep(300);
 
   // ① リハーサル開始
@@ -54,7 +56,7 @@ const overflowX = p => p.evaluate(() => document.documentElement.scrollWidth > M
   // 本物の参加者（手伝いの幹事）も一緒に参加できる
   const helper = await newPage(browser, 'helper', 'iPhone SE');
   await helper.goto(BASE + '/index.html?mock&p=helper');
-  await helper.waitForSelector('#nameIn');
+  await helper.waitForSelector('#startJoin').then(() => helper.click('#startJoin')).then(() => helper.waitForSelector('#nameIn'));
   await helper.fill('#nameIn', 'お手伝い'); await helper.click('.team-btn[data-team="B"]'); await helper.click('#joinBtn');
   await helper.waitForSelector('#lobbyMain');
   check(await helper.evaluate(() => document.body.classList.contains('rehearsal')), '参加者の画面にも REHEARSAL 表示');
@@ -64,7 +66,7 @@ const overflowX = p => p.evaluate(() => document.documentElement.scrollWidth > M
   // ② 自分も参加者として見る（管理画面の中に参加者の画面）
   await admin.click('[data-act="rhPreview"]'); await sleep(300);
   const fr = admin.frameLocator('#pvFrame');
-  await fr.locator('#nameIn').waitFor();
+  await fr.locator('#startJoin').click(); await fr.locator('#nameIn').waitFor();
   await fr.locator('#nameIn').fill('くりす');
   await fr.locator('.team-btn[data-team="A"]').click();
   await fr.locator('#joinBtn').click();
