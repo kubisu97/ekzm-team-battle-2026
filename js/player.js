@@ -358,9 +358,11 @@ function paintNow() {
   const m = me();
   let h = '';
   if (kind === 'join') {
-    if (!S.config?.regOpen) h = nowHTML({ tag: '受付終了', title: '参加受付は締め切られています', sub: '参加したい場合は司会者に声をかけてください', kind: 'wait' });
-    else if (!joinState.name) h = nowHTML({ tag: 'STEP 1/3', title: '下の欄に名前を入力', sub: 'ニックネームでもOK', kind: 'act' });
-    else if (!joinState.team) h = nowHTML({ tag: 'STEP 2/3', title: '自分のチーム（A〜E）をタップ', sub: '幹事から案内されたチームを選んでください', kind: 'act' });
+    if (!S.config?.regOpen && S.config?.preOpen) h = nowHTML({ tag: 'まだです', title: '栗栖から合図があるまでお待ちください', sub: '合図があると「参加する」ボタンが出ます', kind: 'wait' });
+    else if (!S.config?.regOpen) h = nowHTML({ tag: '受付終了', title: '参加受付は締め切られています', sub: '参加したい場合は司会者に声をかけてください', kind: 'wait' });
+    else if (!joinState.form) h = nowHTML({ tag: 'スタート', title: '「参加する」を押そう', sub: '押すと、チームと名前の入力に進みます', kind: 'act' });
+    else if (!joinState.team) h = nowHTML({ tag: 'STEP 1/3', title: '自分のチーム（A〜E）をタップ', sub: 'テーブルの立て札に書いてあるチームです', kind: 'act' });
+    else if (!joinState.name) h = nowHTML({ tag: 'STEP 2/3', title: '下の欄に名前を入力', sub: 'ニックネームでもOK', kind: 'act' });
     else h = nowHTML({ tag: 'STEP 3/3', title: `「${joinState.team}チームで参加する」を押す`, sub: '押したら登録完了です', kind: 'act' });
   } else if (kind === 'lobby' && m) {
     const pick = S.pick || {};
@@ -430,18 +432,22 @@ const waitingInitHTML = () => `<section class="card center">${cubeSVG()}<span cl
 function mountJoin() {
   let picked = null;
   let busy = false;
+  let waited = false; // 受付前の待機画面を見た人には「お待たせしました！」と出す
   app.innerHTML = `
     <section class="card white hero-join">
       ${cubeSVG(110)}
       <div class="eyebrow">2026.12.18 Year-end party</div>
       <h2 class="title-xl">チーム対抗<br>ゲーム大会</h2>
       <p class="muted">5チームに分かれて、${L.TOTAL_ROUNDS}つのゲームで対決します。</p>
-      <div class="field-step" id="stepName"><i>1</i><span class="nw">名前を入力</span><small>ニックネームOK・16文字まで</small></div>
-      <input id="nameIn" class="input" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="例：くりす">
-      <div class="field-step" id="stepTeam"><i>2</i><span class="nw">自分のチームをタップ</span></div>
-      <div class="team-pick" id="teamPick"></div>
-      <div id="regMsg"></div>
-      <button class="btn btn-primary btn-xl" id="joinBtn" disabled>名前を入力してください</button>
+      <div id="joinGate"></div>
+      <div id="joinForm" hidden>
+        <div class="field-step" id="stepTeam"><i>1</i><span class="nw">自分のチームをタップ</span><small>テーブルの立て札のチーム</small></div>
+        <div class="team-pick" id="teamPick"></div>
+        <div class="field-step" id="stepName"><i>2</i><span class="nw">名前を入力</span><small>ニックネームOK・16文字まで</small></div>
+        <input id="nameIn" class="input" maxlength="16" autocomplete="nickname" enterkeyhint="done" placeholder="例：くりす">
+        <div id="regMsg"></div>
+        <button class="btn btn-primary btn-xl" id="joinBtn" disabled>チームを選んでください</button>
+      </div>
     </section>
     <section class="card slim">
       <details class="more"><summary>参加のながれ・得点・注意事項を見る</summary>
@@ -453,8 +459,33 @@ function mountJoin() {
     </section>`;
   const nameIn = $('#nameIn');
   const btn = $('#joinBtn');
+  const form = $('#joinForm');
+  const gate = $('#joinGate');
   try { nameIn.value = localStorage.getItem('ekzm-name') || ''; } catch { /* noop */ }
+  // 受付前（栗栖の合図まで）は待機画面。合図（受付開始）で「参加する」ボタンが出て、押すとチームと名前の入力へ
+  const paintGate = () => {
+    const open = !!S.config?.regOpen;
+    const pre = !open && !!S.config?.preOpen;
+    if (pre) waited = true;
+    const key = form.hidden ? (pre ? 'pre' : open ? 'open' : 'closed') : 'form';
+    if (gate.dataset.k === key) return;
+    gate.dataset.k = key;
+    if (!form.hidden) { gate.innerHTML = ''; return; }
+    gate.innerHTML = pre
+      ? `<div class="gate-wait"><span class="label">Please wait</span><p class="gw-main">栗栖から合図があるまで<br>お待ちください</p><p class="gw-sub">（QRは読むなと書いてありましたよね？）</p><p class="fine">合図があると、この画面に「参加する」ボタンが出ます。画面はこのまま開いておいてOKです。</p><div class="wait-dots"><i></i><i></i><i></i></div></div>`
+      : open
+        ? `${waited ? '<p class="gate-go">お待たせしました！</p>' : ''}<button class="btn btn-primary btn-xl" id="startJoin">参加する <span class="arr">→</span></button><p class="fine">押すと、チームと名前の入力に進みます。</p>`
+        : '<p class="note warn">参加受付は締め切られています。参加したい場合は司会者に声をかけてください。</p>';
+    if (open && waited) { sfx.reveal(); vibrate([60, 40, 60]); }
+    $('#startJoin', gate)?.addEventListener('click', () => {
+      form.hidden = false;
+      sfx.choose();
+      paint();
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
   const paint = () => {
+    paintGate();
     const cap = Object.values(S.config?.slots || {}).filter(v => v === true).length || 0;
     const counts = Object.fromEntries(L.TEAMS.map(t => [t, Object.values(S.slots?.[t] || {}).filter(Boolean).length]));
     $('#teamPick').innerHTML = L.TEAMS.map(t => {
@@ -468,8 +499,8 @@ function mountJoin() {
     $('#stepName').classList.toggle('done', hasName);
     $('#stepTeam').classList.toggle('done', !!picked);
     btn.disabled = busy || !open || !picked || !hasName;
-    if (!busy) btn.innerHTML = !open ? '受付は締め切られています' : !hasName ? '名前を入力してください' : !picked ? 'チームを選んでください' : `${picked}チームで参加する <span class="arr">→</span>`;
-    joinState = { name: hasName, team: picked };
+    if (!busy) btn.innerHTML = !open ? '受付は締め切られています' : !picked ? 'チームを選んでください' : !hasName ? '名前を入力してください' : `${picked}チームで参加する <span class="arr">→</span>`;
+    joinState = { name: hasName, team: picked, form: !form.hidden, pre: !open && !!S.config?.preOpen };
     paintNow();
   };
   $('#teamPick').addEventListener('click', e => {
