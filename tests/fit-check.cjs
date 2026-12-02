@@ -58,22 +58,24 @@ async function measure(p, step) {
   await admin.goto(BASE + '/admin.html?mock');
   await admin.fill('#em', 'a@a'); await admin.fill('#pw', 'mock'); await admin.click('#loginForm button');
   await admin.waitForSelector('.tabs');
+  // 受付前（待機画面）→ 司会者の合図で受付開始
+  await admin.waitForSelector('[data-act="openReg"]'); await admin.click('[data-act="openReg"]'); await new Promise(r => setTimeout(r, 300));
   await admin.click('[data-tab="quiz"]'); await admin.click('[data-act="sampleQuiz"]'); await sleep(300);
   await admin.click('[data-tab="control"]');
   const reps = {};
   for (const t of TEAMS) {
     const p = await newPage(browser, 'rep' + t, t === 'A' ? 'iphone' : t === 'B' ? 'android' : 'iphone');
-    await p.goto(BASE + `/index.html?mock&p=r${t}`); await p.waitForSelector('#nameIn');
+    await p.goto(BASE + `/index.html?mock&p=r${t}`); await p.waitForSelector('#startJoin').then(() => p.click('#startJoin')).then(() => p.waitForSelector('#nameIn'));
     if (t === 'A') await measure(p, '00-join');
     await p.fill('#nameIn', t === 'A' ? 'ながいなまえのひと' : `代表${t}`); await p.click(`.team-btn[data-team="${t}"]`); await p.click('#joinBtn');
     await p.waitForSelector('#lobbyMain');
     reps[t] = p;
   }
   const specI = await newPage(browser, 'specI', 'iphone');
-  await specI.goto(BASE + '/index.html?mock&p=si'); await specI.waitForSelector('#nameIn');
+  await specI.goto(BASE + '/index.html?mock&p=si'); await specI.waitForSelector('#startJoin').then(() => specI.click('#startJoin')).then(() => specI.waitForSelector('#nameIn'));
   await specI.fill('#nameIn', '観戦あい'); await specI.click('.team-btn[data-team="A"]'); await specI.click('#joinBtn'); await specI.waitForSelector('#lobbyMain');
   const specA = await newPage(browser, 'specA', 'android');
-  await specA.goto(BASE + '/index.html?mock&p=sa'); await specA.waitForSelector('#nameIn');
+  await specA.goto(BASE + '/index.html?mock&p=sa'); await specA.waitForSelector('#startJoin').then(() => specA.click('#startJoin')).then(() => specA.waitForSelector('#nameIn'));
   await specA.fill('#nameIn', '観戦あん'); await specA.click('.team-btn[data-team="B"]'); await specA.click('#joinBtn'); await specA.waitForSelector('#lobbyMain');
   await sleep(400);
   await measure(specI, '01-lobby'); await measure(specA, '01-lobby');
