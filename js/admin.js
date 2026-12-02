@@ -154,7 +154,8 @@ function initialState() {
   return { round: 1, game: L.ROUND_GAMES[0], mult: L.DEFAULT_MULT[0], phase: 'lobby', startAt: 0, iaiDelay: 0, revealAt: 0, updatedAt: be.TS };
 }
 function defaultConfig(cap) {
-  return { regOpen: true, teamCap: cap, slots: Object.fromEntries(Array.from({ length: cap }, (_, i) => [String(i), true])) };
+  // 初期状態は「受付前」：QR を読んだ人には「栗栖から合図があるまでお待ちください」と出す
+  return { regOpen: false, preOpen: true, teamCap: cap, slots: Object.fromEntries(Array.from({ length: cap }, (_, i) => [String(i), true])) };
 }
 
 function queueRender() {
@@ -191,6 +192,7 @@ function render() {
       </div>
     </section>
     ${rehearsalBar()}
+    ${entryBar()}
     <nav class="tabs">${TABS.map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</nav>
     <div id="tabBody">${tabBody()}</div>`;
   window.scrollTo(0, scroll);
@@ -200,6 +202,16 @@ function render() {
 
 // ---------- リハーサルモード ----------
 const dummyCount = () => Object.keys(D.members || {}).filter(isDummy).length;
+/** 受付前（QR を読んだ人は待機画面）のあいだ、どのタブにも出す「参加受付を開始する」 */
+function entryBar() {
+  if (D.config?.regOpen || !D.config?.preOpen) return '';
+  return `<section class="card entry-bar">
+    <div class="rh-head"><span class="rh-tag">受付前</span><b>QR を読んだ人には「合図があるまでお待ちください」と出ています</b></div>
+    <button class="btn btn-go btn-xl" data-act="openReg">参加受付を開始する（合図） <span class="arr">→</span></button>
+    <p class="fine">押すと、待っている人のスマホに「参加する」ボタンが出ます。</p>
+  </section>`;
+}
+
 function rehearsalBar() {
   if (!D.config?.rehearsal) return '';
   wantAwake();
@@ -610,12 +622,14 @@ function membersTab() {
   const cfg = D.config || {};
   const cap = Number(cfg.teamCap) || 5;
   return `<section class="card">
-    ${head('Entry', '参加受付', `<span class="chip ${cfg.regOpen ? 'ok' : 'warn'}">${cfg.regOpen ? '受付中' : '締切'}</span>`)}
+    ${head('Entry', '参加受付', `<span class="chip ${cfg.regOpen ? 'ok' : 'warn'}">${cfg.regOpen ? '受付中' : cfg.preOpen ? '受付前（待機画面）' : '締切'}</span>`)}
     <div class="row gap">
-      <button class="btn ${cfg.regOpen ? 'btn-ghost' : 'btn-primary'}" data-act="toggleReg">${cfg.regOpen ? '受付を締め切る' : '受付を再開する'}</button>
+      ${!cfg.regOpen && cfg.preOpen ? '<button class="btn btn-primary" data-act="openReg">参加受付を開始する（合図）</button>'
+        : `<button class="btn ${cfg.regOpen ? 'btn-ghost' : 'btn-primary'}" data-act="toggleReg">${cfg.regOpen ? '受付を締め切る' : '受付を再開する'}</button>`}
+      ${cfg.preOpen ? '' : '<button class="btn btn-ghost" data-act="preReg">受付前（待機画面）に戻す</button>'}
       <label class="row">1チームの定員 <select class="input input-sm" id="capSel">${Array.from({ length: 9 }, (_, i) => `<option ${cap === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>名</label>
     </div>
-    <p class="fine">全員の登録が済んだら受付を締め切ると、知らない人の飛び入り登録を防げます。</p>
+    <p class="fine">「受付前」のあいだは、QR を読んだ人に「栗栖から合図があるまでお待ちください」と出ます。「参加受付を開始する」で全員のスマホに「参加する」ボタンが出ます。全員の登録が済んだら受付を締め切ると、知らない人の飛び入り登録を防げます。「全データ初期化」をすると受付前に戻ります。</p>
   </section>
   ${L.TEAMS.map(t => {
     const ms = membersOf(t);
@@ -978,7 +992,15 @@ const ACTIONS = {
     draft.overrides = {};
     toast('やり直しの準備ができました', 'ok');
   },
-  async toggleReg() { await be.set('config/regOpen', !D.config?.regOpen); },
+  async toggleReg() { await be.update({ 'config/regOpen': !D.config?.regOpen, 'config/preOpen': null }); },
+  async openReg() {
+    await be.update({ 'config/regOpen': true, 'config/preOpen': null });
+    toast('参加受付を開始しました。みなさんのスマホに「参加する」ボタンが出ています', 'ok', 5000);
+  },
+  async preReg() {
+    if (!confirm('受付前（QR を読んでも「合図があるまでお待ちください」と出る状態）に戻しますか？ 登録済みの人はそのままです。')) return;
+    await be.update({ 'config/regOpen': false, 'config/preOpen': true });
+  },
   async kick(b) {
     const u = b.dataset.uid;
     const m = D.members?.[u];
