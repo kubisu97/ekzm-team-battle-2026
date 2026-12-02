@@ -238,7 +238,7 @@ export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award
   const slides = [
     {
       kicker: `GAME ${g.num}${m > 1 ? `・得点${m}倍` : ''}`, title: g.title, hero: g.num, lead: g.lead,
-      mc: [...g.mc, ...(m > 1 && key !== 'tap' ? [`このゲームは得点${m}倍です！`] : [])],
+      mc: [...g.mc.map((l, i) => (i === 0 && round === 1 ? l.replace('続いてのゲームは', '最初のゲームは') : l)), ...(m > 1 && key !== 'tap' ? [`このゲームは得点${m}倍です！`] : [])],
     },
     {
       kicker: 'How to play', title: '遊び方', steps: g.howto,
