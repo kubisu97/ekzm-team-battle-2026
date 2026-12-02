@@ -366,7 +366,12 @@ function paintNow() {
     const pick = S.pick || {};
     const mine = pick[m.team] && S.members?.[pick[m.team]]?.team === m.team ? pick[m.team] : null;
     const decided = L.TEAMS.filter(t => pick[t] && S.members?.[pick[t]]?.team === t).length;
-    if (!mine) h = nowHTML({ tag: 'いまやること', title: 'チームで代表者を1人決めよう', sub: '話し合って、出る人だけが「わたしが出る」を押します', kind: 'act' });
+    const gk = st?.game || L.ROUND_GAMES[(st?.round || 1) - 1];
+    if (L.isRandomPick(gk)) {
+      h = !mine ? nowHTML({ tag: '待つだけ', title: '代表者はランダムで決まります', sub: '司会者が選ぶまで、そのまま待ってね', kind: 'wait' })
+        : mine === uid ? nowHTML({ tag: 'あなたが代表', title: 'ランダムで、あなたが選ばれました！', sub: '回答のときは、チームで話し合った答えをタップしてね', kind: 'mine' })
+          : nowHTML({ tag: '待つだけ', title: `代表はランダムで ${esc(S.members[mine].name)} さん`, sub: '問題はみんなのスマホにも出ます。チームで一緒に考えよう', kind: 'wait' });
+    } else if (!mine) h = nowHTML({ tag: 'いまやること', title: 'チームで代表者を1人決めよう', sub: '話し合って、出る人だけが「わたしが出る」を押します', kind: 'act' });
     else if (mine === uid) h = nowHTML({ tag: 'あなたが代表', title: '司会者の発表を待とう', sub: `代表者が決まったチーム ${decided}/5。そろったら呼ばれます`, kind: 'mine' });
     else h = nowHTML({ tag: '待つだけ', title: `代表は ${esc(S.members[mine].name)} さん。あとは待つだけ`, sub: `あなたは何もしなくてOK（決定 ${decided}/5チーム）`, kind: 'wait' });
   } else if (kind === 'ready' && st) {
@@ -495,8 +500,14 @@ function mountJoin() {
 }
 
 // ---------- ロビー ----------
-function pickButtonsHTML(myPick, played, busy) {
+function pickButtonsHTML(myPick, played, busy, game) {
   const dis = busy ? 'disabled' : '';
+  // チーム対抗クイズは代表者をランダムで選ぶので、立候補ボタンは出さない
+  if (L.isRandomPick(game)) {
+    if (myPick === uid) return `<div class="random-pick"><b>GAME ${L.GAMES[game].num} は、ランダムであなたが選ばれました！</b><span>回答のときは、チームで話し合った答えをタップしてください。</span></div>`;
+    if (myPick) return '<p class="fine">ランダムで決まりました。あなたは何もしなくてOK。問題はチームで一緒に考えよう！</p>';
+    return '<p class="fine">このゲームの代表者は、ランダムで選ばれます。司会者が選ぶまで待ってね。</p>';
+  }
   if (myPick === uid) {
     return `<div class="pick-row"><span><b>あなたが代表です。</b>呼ばれるまで待ちましょう</span><button class="btn btn-ghost btn-sm" id="unpickBtn" ${dis}>やっぱり辞退する</button></div>`;
   }
@@ -526,8 +537,8 @@ function mountLobby() {
     $('#lobbyPick').innerHTML = `
       <section class="card pick-card" style="${tvars(team)}">
         <div class="pick-head">${teamBadge(team)}<b>${team}チームの代表者</b><span class="chip ${myPick ? 'ok' : 'warn'}">${myPick ? '決定' : '未定'}</span></div>
-        ${myPick ? `<div class="pick-now"><span class="nw">${esc(S.members[myPick].name)}</span> さんに決定</div>` : ''}
-        ${pickButtonsHTML(myPick, played, busy)}
+        ${myPick && !(L.isRandomPick(gk) && myPick === uid) ? `<div class="pick-now"><span class="nw">${esc(S.members[myPick].name)}</span> さんに決定</div>` : ''}
+        ${pickButtonsHTML(myPick, played, busy, gk)}
         <ul class="pick-members" aria-label="チームのメンバー">${mates.map(x => `<li class="${x.uid === myPick ? 'picked' : ''} ${x.uid === uid ? 'me' : ''}">${esc(x.name)}${S.used?.[x.uid] ? ` <small class="played">出場${Object.keys(S.used[x.uid]).length}回</small>` : ' <small class="fresh">未出場</small>'}</li>`).join('')}</ul>
         <details class="more" id="pickMore" ${pickMoreOpen ? 'open' : ''}><summary>代表者の決め方・参加メンバー（${Object.keys(S.members || {}).length}人）</summary>
           <div class="infobox">決まるとチーム全員の画面に名前が出ます。取り消すときは本人が「やっぱり辞退する」、交代するときは新しく出る人が「代わりにわたしが出る」を押します。代表はなるべく交代して、全員が1回は出るのが目安です。</div>
@@ -615,7 +626,7 @@ function mountReady() {
     const okMine = !!S.prog?.[uid]?.ok;
     $('#youBox').innerHTML = rep
       ? `<section class="card you-rep" style="${tvars(me().team)}">
-          <div class="pick-head">${teamBadge(me().team)}<b>あなたが代表です</b><span class="chip ${okMine ? 'ok' : 'warn'}">${okMine ? '準備OK' : '準備中'}</span></div>
+          <div class="pick-head">${teamBadge(me().team)}<b>${L.isRandomPick(st.game) ? 'ランダムで選ばれました' : 'あなたが代表です'}</b><span class="chip ${okMine ? 'ok' : 'warn'}">${okMine ? '準備OK' : '準備中'}</span></div>
           <ul class="checklist tight">
             <li>${st.game === 'quiz' ? '席のままでOK・<b>1人で答える（相談なし）</b>' : st.game === 'tquiz' ? '席のままでOK・<b>チームで相談してOK</b>' : '席のままでOK（前に出なくて大丈夫）'}</li>
             <li>マナーモードを解除して、スマホを縦に持つ</li>
@@ -980,11 +991,14 @@ function quizRep(st) {
 /** 1問ごとの結果（○×・選んだ答え・回答時間・それまでの正解数）。司会者が正解発表のときに配る */
 function quizResultHTML(qq) {
   const reps = S.state?.reps || {};
+  const tq = S.state?.game === 'tquiz';
+  const per = L.tquizPtsOf(S.config) * (Number(S.state?.mult) || 1);
   return teamStripHTML(L.TEAMS.filter(t => reps[t]).map(t => {
     const r = qq.res?.[t] || {};
     const answered = r.c != null && r.c >= 0;
-    return { t, top: `<span class="qr-mark">${r.ok ? '○' : '×'}</span>${answered ? 'ABCD'[r.c] : ''}`, sub: answered ? `${(Number(r.v) / 1000).toFixed(2)}秒` : '無回答', cls: `${r.ok ? 'ok' : 'ng'} ${reps[t] === uid ? 'self' : ''}` };
-  }), { title: 'この問題の結果<span>選んだ答え・回答時間</span>' });
+    const sub = tq ? `計${(Number(r.tot) || 0) * per}点` : answered ? `${(Number(r.v) / 1000).toFixed(2)}秒` : '無回答';
+    return { t, top: `<span class="qr-mark">${r.ok ? '○' : '×'}</span>${answered ? 'ABCD'[r.c] : ''}`, sub, cls: `${r.ok ? 'ok' : 'ng'} ${reps[t] === uid ? 'self' : ''}` };
+  }), { title: tq ? `この問題の結果<span>正解1問 ${per}点・下はこのゲームの合計</span>` : 'この問題の結果<span>選んだ答え・回答時間</span>' });
 }
 
 /** 1問分の表示（代表者=回答可能 / 観戦=見るだけ） */
