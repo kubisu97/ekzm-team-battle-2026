@@ -862,6 +862,15 @@ details.more > summary { font-size: 13px; padding: 2px 0; }
 /* 1画面化（3回目の詰め） */
 .now .txt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; }
+.gate-wait { margin: 18px 0 4px; padding: 18px 14px 14px; border-radius: 14px; background: var(--cream-yellow); border: 1.5px solid var(--navy); }
+.gate-wait .gw-main { margin: 6px 0 4px; font-size: 21px; font-weight: 900; line-height: 1.45; }
+.gate-wait .gw-sub { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ng); }
+.gate-wait .wait-dots { margin-top: 6px; }
+.gate-go { margin: 18px 0 8px; font-size: 20px; font-weight: 900; }
+#joinGate .btn-xl { margin-top: 14px; }
+.entry-bar { border: 2px solid var(--navy); background: var(--cream-yellow); }
+.entry-bar .btn-xl { margin-top: 10px; }
+.entry-bar .fine { margin: 6px 0 0; }
 .random-pick { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--cream-yellow); border: 1.5px solid var(--navy); font-size: 14px; line-height: 1.6; }
 .random-pick b { font-size: 16px; }
 .pick-row span { min-width: 0; }
