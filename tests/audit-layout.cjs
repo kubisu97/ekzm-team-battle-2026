@@ -114,7 +114,12 @@ async function snap(p, step, full = true) {
   const games = ['ten', 'quiz', 'touch', 'tap', 'tquiz'];
   for (let round = 1; round <= games.length; round++) {
     const g = games[round - 1];
-    for (let t = 0; t < 5; t++) { const p = players[((round - 1) % 2) * 5 + t]; await p.waitForSelector('#pickBtn'); await p.click('#pickBtn'); }
+    if (g === 'tquiz') { // チーム対抗クイズは代表者がランダム。点検しやすいよう、いつもの順番の代表に合わせる（司会者の緊急指定と同じ書き込み）
+      await sleep(500); for (const p of players.slice(0, 5)) await snap(p, `R${round}-0-random`);
+      const value = {};
+      for (let t = 0; t < 5; t++) value['pick/' + 'ABCDE'[t]] = await players[((round - 1) % 2) * 5 + t].evaluate(() => { for (let i = 0; i < sessionStorage.length; i++) { const k = sessionStorage.key(i); if (k.startsWith('mock-user-')) return JSON.parse(sessionStorage.getItem(k)).uid; } return null; });
+      await fetch(BASE + '/__mock/write', { method: 'POST', body: JSON.stringify({ uid: 'uBDBPDOsN9OphJoSg1KHAIXonSA2', op: 'update', value }) });
+    } else for (let t = 0; t < 5; t++) { const p = players[((round - 1) % 2) * 5 + t]; await p.waitForSelector('#pickBtn'); await p.click('#pickBtn'); }
     await sleep(500);
     for (const p of players.slice(0, 5)) await snap(p, `R${round}-1-picked`);
     await snap(admin, `R${round}-A1-lobby`);
