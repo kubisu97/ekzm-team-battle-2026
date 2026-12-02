@@ -141,6 +141,16 @@ const overflowX = p => p.evaluate(() => document.documentElement.scrollWidth > M
     await admin.click('[data-act="next"]'); await sleep(400);
   }
   // GAME 5 チーム対抗クイズ（相談するので1問30秒。ダミーは最大20秒ほど考えて回答）
+  // 代表者は「次のゲームへ」の時点でランダムに決まっている（出場回数がいちばん少ない人の中から）
+  { const p5 = (await get('pick')) || {}; const used = (await get('used')) || {}; const mem = (await get('members')) || {};
+    check(['A', 'B', 'C', 'D', 'E'].every(t => p5[t] && mem[p5[t]]?.team === t), 'tquiz：次のゲームへ進むと全チームの代表がランダムで決まっている');
+    const cnt = u => Object.keys(used[u] || {}).length;
+    check(['A', 'B', 'C', 'D', 'E'].every(t => cnt(p5[t]) === Math.min(...Object.keys(mem).filter(u => mem[u].team === t).map(cnt))), 'tquiz：出場回数がいちばん少ない人から選ばれる');
+    // この試験ではダミーに答えさせたいので、本物の人が選ばれたチームはダミーに差し替える（司会者の緊急指定と同じ書き込み）
+    const value = {};
+    for (const t of ['A', 'B', 'C', 'D', 'E']) if (!isDummy(p5[t])) value['pick/' + t] = Object.keys(mem).find(u => isDummy(u) && mem[u].team === t);
+    if (Object.keys(value).length) await fetch(BASE + '/__mock/write', { method: 'POST', body: JSON.stringify({ uid: 'uBDBPDOsN9OphJoSg1KHAIXonSA2', op: 'update', value }) });
+    await sleep(500); }
   check(await waitFor(async () => { const p = await get('pick'); return p && L5(p); }, 30000), 'tquiz：全チームの代表がそろう');
   { const picked = await admin.$$eval('.qp:checked', els => els.map(e => e.value)); check(picked.join(',') === 'w06,w07,w08,w09,w10', `チーム対抗クイズにはエクザム関連の5問が自動で選ばれる（${picked.join(',')}）`); }
   await admin.click('[data-act="announce"]'); await sleep(3500);
