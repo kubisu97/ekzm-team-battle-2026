@@ -393,7 +393,7 @@ function lobbyPanel(st) {
         ${u ? (D.used?.[u] ? `<small class="warn">決定（${usedRounds(u)}出場済）</small>` : '<small class="ok">決定</small>') : ''}
         <small class="muted">まだ出てない人 ${ms.filter(m => !D.used?.[m.uid]).length}/${ms.length}</small></li>`;
     }).join('')}</ul>
-    ${mcHTML([...(L.GAMES[g].mc || []), L.isRandomPick(g) ? '代表者はランダムで選びました！ 選ばれた人のスマホに「あなたが選ばれました」と出ています。回答のときは、チームで話し合った答えをタップしてください。' : 'ルールは皆さんのスマホに出ています。チームで相談して、出る人は「わたしが出る」を押してください！'], '全チームが「決定」になったら、下のボタンで代表者を発表します。押すと全員のスマホに代表者とルールが出ます。')}
+    ${mcHTML([...(L.GAMES[g].mc || []).map((l, i) => (i === 0 && st.round === 1 ? l.replace('続いてのゲームは', '最初のゲームは') : l)), L.isRandomPick(g) ? '代表者はランダムで選びました！ 選ばれた人のスマホに「あなたが選ばれました」と出ています。回答のときは、チームで話し合った答えをタップしてください。' : 'ルールは皆さんのスマホに出ています。チームで相談して、出る人は「わたしが出る」を押してください！'], '全チームが「決定」になったら、下のボタンで代表者を発表します。押すと全員のスマホに代表者とルールが出ます。')}
     <button class="btn btn-primary btn-xl" data-act="announce" ${pickedOk && decided.length ? '' : 'disabled'}>代表者を発表する <span class="arr">→</span></button>
     ${allDecided ? '' : '<p class="fine warn">※ まだ決まっていないチームがあります。全チーム決まってから発表してください（未定のまま発表すると、そのチームは不参加になります）。</p>'}
     <details class="emergency"><summary>緊急用：司会者が代わりに指定する</summary>
@@ -551,7 +551,7 @@ function judgingPanel(st) {
     </li>`).join('')}
     </ul>
     <p class="fine">${tq ? `チーム対抗クイズは「正解数 × ${per}点」。正解数を直したいときは、結果発表のあと「得点」タブで得点を修正できます。` : '同じ記録は同順位・同得点（次の順位は飛ばす）。フライング・記録なしは0点。'}${Number(st.mult) > 1 ? `今回は得点${st.mult}倍。` : ''}</p>
-    ${mcHTML(['集計が終わりました。それでは結果発表です！'], '押すと全員のスマホで、5位から順に発表演出が始まります（約10秒）。')}
+    ${mcHTML(['集計が終わりました。それでは結果発表です！'], '押すと全員のスマホが結果発表の画面になります。そのあと「次を発表」を押すたびに、5位から1つずつ出ます。')}
     <button class="btn btn-gold btn-xl" data-act="publish">結果発表 <span class="arr">→</span></button>
     <div class="row gap">
       <button class="btn btn-ghost" data-act="backRunning">対戦に戻す</button>
@@ -560,16 +560,44 @@ function judgingPanel(st) {
   </section>`;
 }
 
+const plainText = h => String(h ?? '').replace(/<[^>]+>/g, '');
+/**
+ * 司会者のペースで1つずつ発表する操作（ゲーム結果・総合結果で共通）。
+ * seq は発表する順（下位から）。ボタンを押すたびに、全員のスマホに次の1つが出る（1位の前はドラムロールが長め）。
+ */
+function revealCtl(st, seq, { label, line, item }) {
+  const n = seq.length;
+  const step = Math.min(n, Number(st.revealStep ?? n));
+  const done = step >= n;
+  const next = seq[step];
+  const isLast = step === n - 1;
+  return `<div class="rv-ctl">
+    <ol class="rv-admin">${seq.map((x, i) => `<li class="${i < step ? 'done' : i === step ? 'next' : ''}" style="${tvars(x.team)}">
+      <span class="rk">${esc(label(x))}</span>${teamBadge(x.team)}<span class="who">${item(x)}</span>
+      <small class="${i < step ? 'ok' : i === step ? 'warn' : 'muted'}">${i < step ? '発表済み' : i === step ? 'つぎ' : 'まだ'}</small></li>`).join('')}</ol>
+    ${step === 0 ? mcHTML(['それでは、下の順位から発表していきます！'], 'ボタンを押すと、全員のスマホでドラムロールが鳴って順位が出ます。')
+      : mcHTML(line(seq[step - 1], step === n), step === n ? 'いま1位を発表しました（スマホでは長めのドラムロールのあとに出ます）。' : 'いま発表した順位です。スマホではドラムロールのあとに出ます。')}
+    ${done ? '' : `<button class="btn btn-gold btn-xl" data-act="revealNext">${isLast ? `${esc(label(next))}を発表！` : `${esc(label(next))}を発表`} <span class="arr">→</span></button>
+      <button class="btn btn-ghost btn-sm" data-act="revealAll">残りをまとめて出す</button>`}
+  </div>`;
+}
+
 function resultsPanel(st) {
   const r = D.results?.['r' + st.round];
   const last = st.round >= L.TOTAL_ROUNDS;
+  const seq = r ? L.orderRows(r.rows).reverse() : [];
+  const done = Number(st.revealStep ?? seq.length) >= seq.length;
   return `<section class="card">
-    ${head('Step 6', '結果発表中')}
-    <p class="step-desc">参加者のスマホで発表演出が流れています。終わったら次のゲームへ進みます。</p>
-    ${r ? `<ol class="ranklist">${L.orderRows(r.rows).map(x => `<li class="rankrow" style="${tvars(x.team)}"><span class="rk">${x.rank ?? '—'}<small>位</small></span>${teamBadge(x.team)}<span class="who">${esc(x.name)} <small class="muted">${detailHTML(x.detail)}</small></span><b class="pts">+${x.pts}</b></li>`).join('')}</ol>` : '<p>結果データがありません</p>'}
-    ${r ? mcHTML([`第${st.round}ゲームの1位は…${L.orderRows(r.rows).filter(x => x.rank === 1).map(x => `${x.team}チーム ${x.name}さん`).join('、')}！`, (() => { const top = L.overallRanking(L.computeTotals(D.results, D.adjust)).filter(x => x.rank === 1).map(x => x.team + 'チーム').join('・'); return `現在の総合1位は ${top} です。`; })()], last ? '次は総合結果発表です。' : '次のゲームへ進むと、参加者の画面は代表者決めに戻ります。') : ''}
-    <button class="btn btn-primary btn-xl" data-act="${last ? 'final' : 'next'}">${last ? '総合結果発表へ' : `次のゲームへ（GAME ${st.round + 1}）`} <span class="arr">→</span></button>
-    <div class="row gap"><button class="btn btn-ghost" data-act="replay">発表演出をもう一度</button><button class="btn btn-ghost" data-tab="score">得点を修正する</button></div>
+    ${head('Step 6', done ? '結果発表（全部出しました）' : '結果発表中：自分のペースで1つずつ', `<span class="chip ${done ? 'ok' : 'warn'}">${Math.min(seq.length, Number(st.revealStep ?? seq.length))} / ${seq.length}</span>`)}
+    <p class="step-desc">参加者のスマホに結果発表の画面が出ています。下のボタンを押すたびに、5位から順に1つずつ全員のスマホに出ます。</p>
+    ${r ? revealCtl(st, seq, {
+      label: x => (x.rank ? `第${x.rank}位` : '記録なし'),
+      item: x => `${esc(x.name)} <small class="muted">${detailHTML(x.detail)}</small> <b>+${x.pts}</b>`,
+      line: (x, isLast) => [isLast ? '第1位は……' : `${x.rank ? `第${x.rank}位` : '記録なし'}は……`, `${x.team}チーム ${x.name}さん！ ${plainText(x.detail)}、${x.pts}点獲得です！`],
+    }) : '<p>結果データがありません</p>'}
+    ${r && done ? mcHTML([`おめでとうございます！ 第${st.round}ゲームの1位は${L.orderRows(r.rows).filter(x => x.rank === 1).map(x => `${x.team}チーム ${x.name}さん`).join('、')}でした！`, (() => { const top = L.overallRanking(L.computeTotals(D.results, D.adjust)).filter(x => x.rank === 1).map(x => x.team + 'チーム').join('・'); return `ここまでの総合1位は ${top} です。スマホに総合順位も出ています。`; })(), last ? 'それでは、いよいよ総合結果の発表です！' : '続いて、次のゲームにいきましょう！'], last ? '次は総合結果発表です。' : '次のゲームへ進むと、参加者の画面は代表者決めに戻ります。') : ''}
+    <button class="btn ${done ? 'btn-primary' : 'btn-ghost'} btn-xl" data-act="${last ? 'final' : 'next'}">${last ? '総合結果発表へ' : `次のゲームへ（GAME ${st.round + 1}）`} <span class="arr">→</span></button>
+    <div class="row gap"><button class="btn btn-ghost" data-act="replay">発表を最初からやり直す</button><button class="btn btn-ghost" data-tab="score">得点を修正する</button></div>
   </section>
   ${scoreboardHTML(D.results, D.adjust)}`;
 }
@@ -580,10 +608,18 @@ function finalPanel() {
   const aw = st.awards;
   const awList = L.arr(aw?.list);
   const winnersText = a => L.arr(a.winners).length ? L.arr(a.winners).map(w => `${w.team ? w.team + 'チーム ' : ''}${w.name}さん`).join('、') : '該当者なし';
-  return `<section class="card">${head('Final', '総合結果発表中')}
-    <p class="step-desc">全員のスマホで総合順位を発表しています（約12秒）。発表が終わったら、下の「個人賞を発表する」へ進みます。</p>
-    ${mcHTML(['それでは総合結果の発表です！', `総合優勝は……${champs}です！ おめでとうございます！`])}
-    <div class="row gap"><button class="btn btn-ghost" data-act="replay">発表演出をもう一度</button><button class="btn btn-ghost" data-act="backResults">第${L.TOTAL_ROUNDS}ゲーム結果に戻す</button></div>
+  const seq = L.overallRanking(L.computeTotals(D.results, D.adjust)).reverse();
+  const done = Number(st.revealStep ?? seq.length) >= seq.length;
+  return `<section class="card">${head('Final', done ? '総合結果発表（全部出しました）' : '総合結果発表中：自分のペースで1つずつ', `<span class="chip ${done ? 'ok' : 'warn'}">${Math.min(seq.length, Number(st.revealStep ?? seq.length))} / ${seq.length}</span>`)}
+    <p class="step-desc">全員のスマホに総合結果の画面が出ています。ボタンを押すたびに、5位から順に1つずつ出ます。1位を出すと優勝チームが大きく出ます。終わったら、下の「個人賞を発表する」へ進みます。</p>
+    ${Number(st.revealStep ?? seq.length) === 0 ? mcHTML(['それでは、総合結果の発表です！'], '5位から順に発表します。') : ''}
+    ${revealCtl(st, seq, {
+      label: x => `第${x.rank}位`,
+      item: x => `${esc(x.team)}チーム <b>${x.pts}pt</b>`,
+      line: (x, isLast) => (isLast ? ['総合優勝は……', `${x.team}チーム！ ${x.pts}点！ おめでとうございます！`] : [`第${x.rank}位は……`, `${x.team}チーム、${x.pts}点です！`]),
+    })}
+    ${done ? mcHTML([`総合優勝は ${champs}！ おめでとうございます！`, '続いて、個人賞の発表です！']) : ''}
+    <div class="row gap"><button class="btn btn-ghost" data-act="replay">発表を最初からやり直す</button><button class="btn btn-ghost" data-act="backResults">第${L.TOTAL_ROUNDS}ゲーム結果に戻す</button></div>
   </section>
   <section class="card award-ctl">
     ${head('Awards', '個人賞の発表', aw ? '<span class="chip ok">発表済み</span>' : '')}
@@ -949,12 +985,25 @@ const ACTIONS = {
     }
     const up = {
       [`results/r${st.round}`]: { round: st.round, game: st.game, mult: Number(st.mult) || 1, runId: st.runId, rows, publishedAt: be.TS },
-      'state/phase': 'results', 'state/revealAt': be.serverNow() + 1200, 'state/updatedAt': be.TS,
+      'state/phase': 'results', 'state/revealAt': be.serverNow() + 1200, 'state/revealStep': 0, 'state/revealShowAt': 0, 'state/updatedAt': be.TS,
     };
     for (const r of Object.values(rows)) if (r.uid) up[`used/${r.uid}/r${st.round}`] = st.game;
     await be.update(up);
   },
-  async replay() { await be.update({ 'state/revealAt': be.serverNow() + 1200, 'state/updatedAt': be.TS }); },
+  async replay() {
+    if (!confirm('発表を最初からやり直しますか？（全員のスマホの順位がいったん隠れて、5位から出し直せます）')) return;
+    await be.update({ 'state/revealAt': be.serverNow() + 1200, 'state/revealStep': 0, 'state/revealShowAt': 0, 'state/updatedAt': be.TS });
+  },
+  /** 次の順位を全員のスマホに出す（ドラムロールのあと。1位は長め） */
+  async revealNext() {
+    const st = D.state;
+    const n = st.phase === 'final' ? L.TEAMS.length : Object.keys(D.results?.['r' + st.round]?.rows || {}).length;
+    const cur = Math.min(n, Number(st.revealStep ?? n));
+    if (cur >= n) return;
+    const step = cur + 1;
+    await be.update({ 'state/revealStep': step, 'state/revealShowAt': be.serverNow() + (step === n ? 2600 : 1300), 'state/updatedAt': be.TS });
+  },
+  async revealAll() { await be.update({ 'state/revealStep': 99, 'state/revealShowAt': be.serverNow() + 300, 'state/updatedAt': be.TS }); },
   async next() {
     const st = D.state;
     const r = st.round + 1;
@@ -967,10 +1016,10 @@ const ACTIONS = {
     });
   },
   async final() {
-    if (!confirm('総合結果を発表しますか？（全員のスマホで最終順位の発表演出が始まります）')) return;
-    await be.update({ 'state/phase': 'final', 'state/revealAt': be.serverNow() + 1500, 'state/awards': null, 'state/updatedAt': be.TS });
+    if (!confirm('総合結果の発表に進みますか？（全員のスマホが総合結果の画面になります。順位はボタンで1つずつ出します）')) return;
+    await be.update({ 'state/phase': 'final', 'state/revealAt': be.serverNow() + 1500, 'state/revealStep': 0, 'state/revealShowAt': 0, 'state/awards': null, 'state/updatedAt': be.TS });
   },
-  async backResults() { await be.update({ 'state/phase': 'results', 'state/revealAt': 0, 'state/updatedAt': be.TS }); },
+  async backResults() { await be.update({ 'state/phase': 'results', 'state/revealAt': 0, 'state/revealStep': 99, 'state/updatedAt': be.TS }); },
   async redo() {
     const st = D.state;
     if (!st.runId || !['ready', 'running', 'judging', 'results'].includes(st.phase)) throw new Error('やり直せるゲームがありません（代表者発表後に使えます）');
