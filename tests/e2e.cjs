@@ -200,7 +200,17 @@ async function shot(p, name) { await p.screenshot({ path: `${SHOTS}/${name}.png`
     await shot(spec.p, `r${round}-e-spec-judging`);
     await shot(admin, `r${round}-e-admin-judging`);
     await admin.click('[data-act="publish"]');
-    await sleep(1200 + 1600 + 5 * 1500 + 1600);
+    // 司会者のペースで1つずつ発表：押すまでは隠れていて、押すたびに1つずつ出る
+    await sleep(1000);
+    const shownCount = async () => spec.p.$$eval('.reveal-item.shown', els => els.length);
+    const before = await shownCount();
+    if (round === 1) { await shot(spec.p, `r${round}-f0-spec-before`); await shot(admin, `r${round}-f0-admin-before`); }
+    await admin.click('[data-act="revealNext"]'); await sleep(1700);
+    const after1 = await shownCount();
+    if (round === 1) { await shot(spec.p, `r${round}-f1-spec-one`); await shot(admin, `r${round}-f1-admin-one`); }
+    for (let k = 0; k < 6 && await admin.$('[data-act="revealNext"]'); k++) { await admin.click('[data-act="revealNext"]'); await sleep(k >= 2 ? 3000 : 1600); }
+    await sleep(1600);
+    console.log(`round ${round} step reveal: before=${before} after1=${after1} end=${await shownCount()} next-button-gone=${!(await admin.$('[data-act="revealNext"]'))}`);
     await shot(spec.p, `r${round}-f-spec-results`);
     await shot(admin, `r${round}-f-admin-results`);
     const res = (await (await fetch(BASE + '/__mock/get?path=results/r' + round)).json()).value;
@@ -209,7 +219,11 @@ async function shot(p, name) { await p.screenshot({ path: `${SHOTS}/${name}.png`
     else await admin.click('[data-act="final"]');
     await sleep(800);
   }
-  await sleep(1500 + 2200 + 4 * 1900 + 2500);
+  await sleep(1000);
+  await shot(players[0].p, 'z-final0-player-before');
+  for (let k = 0; k < 6 && await admin.$('[data-act="revealNext"]'); k++) { await admin.click('[data-act="revealNext"]'); await sleep(k === 3 ? 3200 : 1800); if (k === 3) await shot(admin, 'z-final-admin-before-1st'); }
+  await sleep(2500);
+  console.log('final champion shown:', await players[3].p.$eval('.champion', e => e.classList.contains('shown')));
   await shot(players[0].p, 'z-final-player');
   await shot(admin, 'z-final-admin');
   const champ = await players[3].p.textContent('.champion');
