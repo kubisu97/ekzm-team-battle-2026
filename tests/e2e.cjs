@@ -46,6 +46,8 @@ async function shot(p, name) { await p.screenshot({ path: `${SHOTS}/${name}.png`
   await admin.fill('#pw', 'mock');
   await admin.click('#loginForm button');
   await admin.waitForSelector('.tabs');
+  // 受付前（待機画面）→ 司会者の合図で受付開始
+  await admin.waitForSelector('[data-act="openReg"]'); await admin.click('[data-act="openReg"]'); await new Promise(r => setTimeout(r, 300));
   await sleep(500);
   await shot(admin, '01-admin-lobby');
 
@@ -57,7 +59,7 @@ async function shot(p, name) { await p.screenshot({ path: `${SHOTS}/${name}.png`
     const pctx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
     const p = await newPage(pctx, `p${i}`);
     await p.goto(BASE + `/index.html?mock&p=${i}`);
-    await p.waitForSelector('#nameIn');
+    await p.waitForSelector('#startJoin').then(() => p.click('#startJoin')).then(() => p.waitForSelector('#nameIn'));
     if (i === 0) await shot(p, '02-join');
     await p.fill('#nameIn', `参加者${i + 1}`);
     await p.click(`.team-btn[data-team="${team}"]`);
