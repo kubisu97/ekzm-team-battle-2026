@@ -862,6 +862,16 @@ details.more > summary { font-size: 13px; padding: 2px 0; }
 /* 1画面化（3回目の詰め） */
 .now .txt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; }
+.reveal-wait { margin: 0 0 10px; text-align: center; font-weight: 800; color: var(--ink-60); }
+.reveal-wait .wait-dots { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; }
+.rv-admin { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.rv-admin li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--white); opacity: .55; }
+.rv-admin li.done { opacity: 1; border-left: 6px solid var(--tc); }
+.rv-admin li.next { opacity: 1; border: 2px solid var(--navy); box-shadow: 3px 3px 0 var(--navy); }
+.rv-admin .rk { min-width: 64px; font-weight: 900; }
+.rv-admin .who { flex: 1; min-width: 0; }
+.rv-admin small { flex: none; font-weight: 800; }
+.rv-ctl .btn-sm { margin-top: 6px; }
 .gate-wait { margin: 18px 0 4px; padding: 18px 14px 14px; border-radius: 14px; background: var(--cream-yellow); border: 1.5px solid var(--navy); }
 .gate-wait .gw-main { margin: 6px 0 4px; font-size: 21px; font-weight: 900; line-height: 1.45; }
 .gate-wait .gw-sub { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ng); }
