@@ -167,14 +167,14 @@ async function snap(p, step, full = true) {
     await admin.click('[data-act="finish"]'); await sleep(600);
     await snap(specPages[0], `R${round}-6-judging`);
     await snap(admin, `R${round}-A5-judging`);
-    await admin.click('[data-act="publish"]');
-    await sleep(1200 + 1600 + 5 * 1500 + 1600);
+    await admin.click('[data-act="publish"]'); await sleep(800);
+    await admin.click('[data-act="revealAll"]'); await sleep(3500);
     for (const p of players.slice(0, 5)) await snap(p, `R${round}-7-results`);
     await snap(admin, `R${round}-A6-results`);
     await admin.click(`[data-act="${round < games.length ? 'next' : 'final'}"]`);
     await sleep(800);
   }
-  await sleep(1500 + 2200 + 4 * 1900 + 2500);
+  await sleep(800); await admin.click('[data-act="revealAll"]'); await sleep(4000);
   for (const p of players.slice(0, 5)) await snap(p, 'Z-final');
   await snap(admin, 'Z-A-final');
   fs.writeFileSync(path.join(OUT, 'problems.json'), JSON.stringify(problems, null, 1));
