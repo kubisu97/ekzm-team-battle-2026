@@ -369,8 +369,11 @@ function lobbyPanel(st) {
       <p class="muted">選択中：${draft.quizPick.filter(id => D.quizBank?.[id]).length} / ${draft.quizCount}問</p>` : ''}
   </section>
   <section class="card">
-    ${head('Step 2', '代表者がそろうのを待つ', `<span class="chip ${allDecided ? 'ok' : 'warn'}">${decided.length}/${teamsWithMembers.length} チーム決定</span>`)}
-    <p class="step-desc">参加者のスマホに「わたしが出る」ボタンが出ています。チームで相談して、出る人が自分で押します。決まったチームから下に名前が出ます。</p>
+    ${L.isRandomPick(g) ? `${head('Step 2', '代表者はランダムで決定', `<span class="chip ${allDecided ? 'ok' : 'warn'}">${decided.length}/${teamsWithMembers.length} チーム決定</span>`)}
+    <p class="step-desc">このゲームは、各チームの代表者をランダムで選びます（出場回数がいちばん少ない人の中から）。「次のゲームへ」を押した時点で選ばれていて、選ばれた人のスマホに「ランダムで、あなたが選ばれました」と出ます。</p>
+    <button class="btn btn-sm" data-act="randomReps">${decided.length ? 'ランダムで選び直す' : 'ランダムで代表者を決める'}</button>`
+    : `${head('Step 2', '代表者がそろうのを待つ', `<span class="chip ${allDecided ? 'ok' : 'warn'}">${decided.length}/${teamsWithMembers.length} チーム決定</span>`)}
+    <p class="step-desc">参加者のスマホに「わたしが出る」ボタンが出ています。チームで相談して、出る人が自分で押します。決まったチームから下に名前が出ます。</p>`}
     <ul class="pick-admin">${L.TEAMS.map(t => {
       const u = validPick(t);
       const ms = membersOf(t);
@@ -378,7 +381,7 @@ function lobbyPanel(st) {
         ${u ? (D.used?.[u] ? `<small class="warn">決定（${usedRounds(u)}出場済）</small>` : '<small class="ok">決定</small>') : ''}
         <small class="muted">まだ出てない人 ${ms.filter(m => !D.used?.[m.uid]).length}/${ms.length}</small></li>`;
     }).join('')}</ul>
-    ${mcHTML([...(L.GAMES[g].mc || []), 'ルールは皆さんのスマホに出ています。チームで相談して、出る人は「わたしが出る」を押してください！'], '全チームが「決定」になったら、下のボタンで代表者を発表します。押すと全員のスマホに代表者とルールが出ます。')}
+    ${mcHTML([...(L.GAMES[g].mc || []), L.isRandomPick(g) ? '代表者はランダムで選びました！ 選ばれた人のスマホに「あなたが選ばれました」と出ています。回答のときは、チームで話し合った答えをタップしてください。' : 'ルールは皆さんのスマホに出ています。チームで相談して、出る人は「わたしが出る」を押してください！'], '全チームが「決定」になったら、下のボタンで代表者を発表します。押すと全員のスマホに代表者とルールが出ます。')}
     <button class="btn btn-primary btn-xl" data-act="announce" ${pickedOk && decided.length ? '' : 'disabled'}>代表者を発表する <span class="arr">→</span></button>
     ${allDecided ? '' : '<p class="fine warn">※ まだ決まっていないチームがあります。全チーム決まってから発表してください（未定のまま発表すると、そのチームは不参加になります）。</p>'}
     <details class="emergency"><summary>緊急用：司会者が代わりに指定する</summary>
@@ -486,7 +489,7 @@ function liveStatus(st, u) {
     }).join('');
     const cur = q.key ? D.subs?.[u]?.[q.key] : null;
     const now = q.key ? (cur ? `<small class="mon-rec">${'ABCD'[cur.c] || '時間切れ'}${cur.c >= 0 ? `・${sec(cur.v)}秒` : ''} ${Number(cur.c) === answers[Number(q.idx)] ? '<b class="ok">正解</b>' : '<b class="ng">×</b>'}</small>` : (q.open ? '<small class="st-live">考え中…</small>' : '<small class="muted">無回答</small>')) : '';
-    return `${dots}${now}<small class="mon-rec">正解 ${correct}</small>`;
+    return `${dots}${now}<small class="mon-rec">正解 ${correct}${st.game === 'tquiz' ? `（${correct * L.tquizPtsOf(D.config) * (Number(st.mult) || 1)}点）` : ''}</small>`;
   }
   if (st.game === 'ten') {
     if (res) { const d = Number(res.v) - L.TEN_TARGET; return `<b class="mon-rec">${sec(res.v)}秒</b><small class="muted">誤差${d >= 0 ? '+' : '−'}${sec(Math.abs(d))}</small>`; }
@@ -789,6 +792,14 @@ const ACTIONS = {
   async explainClose() {
     await be.update({ 'state/explain': null, 'state/updatedAt': be.TS });
   },
+  async randomReps() {
+    const has = L.TEAMS.some(t => validPick(t));
+    if (has && !confirm('各チームの代表者を、ランダムで選び直しますか？（いまの代表者は取り消されます）')) return;
+    const picks = L.randomPicks(D.members, D.used);
+    if (!Object.keys(picks).length) throw new Error('参加者がいません');
+    await be.update({ pick: picks });
+    toast('代表者をランダムで選びました', 'ok');
+  },
   async autoReps() {
     const up = {};
     for (const t of L.TEAMS) {
@@ -934,9 +945,11 @@ const ACTIONS = {
     const st = D.state;
     const r = st.round + 1;
     draft.forRound = null; draft.quizPick = []; draft.autoFor = null;
+    const g = L.ROUND_GAMES[r - 1];
     await be.update({
-      pick: null,
-      state: { round: r, game: L.ROUND_GAMES[r - 1], mult: L.DEFAULT_MULT[r - 1], phase: 'lobby', startAt: 0, iaiDelay: 0, revealAt: 0, updatedAt: be.TS },
+      // チーム対抗クイズは、次のゲームへ進んだ時点で各チームの代表者をランダムに決める
+      pick: L.isRandomPick(g) ? L.randomPicks(D.members, D.used) : null,
+      state: { round: r, game: g, mult: L.DEFAULT_MULT[r - 1], phase: 'lobby', startAt: 0, iaiDelay: 0, revealAt: 0, updatedAt: be.TS },
     });
   },
   async final() {
