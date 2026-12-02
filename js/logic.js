@@ -40,6 +40,25 @@ export const QUIZ_MAX_COUNT = 10;
 export const TQUIZ_PTS_DEFAULT = 30;
 export const TQUIZ_PTS_OPTIONS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 export const tquizPtsOf = config => (TQUIZ_PTS_OPTIONS.includes(Number(config?.tquizPts)) ? Number(config.tquizPts) : TQUIZ_PTS_DEFAULT);
+/** 代表者を自分たちで決めず、ランダムで選ぶゲーム（チーム対抗クイズは相談して答えるので、誰が出ても同じ） */
+export const isRandomPick = g => g === 'tquiz';
+
+/**
+ * 各チームの代表者をランダムに選ぶ。出場回数がいちばん少ない人の中から選ぶ（4人チームでも偏らない）。
+ * @param members {uid: {team}}  @param used {uid: {r1: game, ...}}  @returns {team: uid}
+ */
+export function randomPicks(members = {}, used = {}, rand = Math.random) {
+  const picks = {};
+  for (const t of TEAMS) {
+    const ms = Object.entries(members || {}).filter(([, m]) => m?.team === t).map(([u]) => u);
+    if (!ms.length) continue;
+    const count = u => Object.keys(used?.[u] || {}).length;
+    const min = Math.min(...ms.map(count));
+    const pool = ms.filter(u => count(u) === min);
+    picks[t] = pool[Math.floor(rand() * pool.length) % pool.length];
+  }
+  return picks;
+}
 export const COUNTDOWN_MS = 4000;    // 3,2,1,START!
 
 export const GAMES = {
@@ -121,17 +140,17 @@ export const GAMES = {
   },
   tquiz: {
     key: 'tquiz', num: '05', title: 'チーム対抗クイズ', en: 'Team Quiz', icon: '',
-    rule: 'ラストチャンス！ エクザムにちなんだ4択クイズを、チームで相談して代表者が回答。正解1問ごとに得点が入る（順位は関係なし）。1問の制限時間は30秒。',
+    rule: 'ラストチャンス！ 代表者は各チームからランダムで選ばれる。エクザムにちなんだ4択クイズを、チームで相談して代表者が回答。正解1問ごとに得点が入る（順位は関係なし）。1問の制限時間は30秒。',
     lead: 'ラストチャンス！ チームで相談して答える、エクザムにちなんだ4択クイズ',
     howto: [
-      '問題と4つの選択肢は <b>全員のスマホ</b> に出ます。',
-      '<b>チームで相談してOK</b>。決まった答えを、代表者がタップします（1問につき1回だけ・変更不可）。',
+      '代表者は各チームから <b>ランダム</b> で選ばれます。問題と4つの選択肢は <b>全員のスマホ</b> に出ます。',
+      '<b>チームで相談してOK</b>。チームで話し合った答えを、代表者がタップします（1問につき1回だけ・変更不可）。',
       '制限時間は <b>1問30秒</b>。司会者が正解を発表したら、次の問題へ進みます。',
     ],
     judge: '順位ではなく、正解した問題の数で得点が入ります。全チームが得点を稼げるので、最後まで逆転のチャンスがあります。',
     tips: '相談は大歓迎。時間切れにならないよう、代表者は早めにタップしましょう。',
     spec: '問題と選択肢はみんなのスマホに出ます。チームで相談して、代表者に答えを伝えよう！',
-    mc: ['いよいよ最終ゲーム、ラストチャンスの「チーム対抗クイズ」！', 'テーマはエクザムです。このゲームはチームで相談してOK、答えは代表者がタップしてください。', '正解1問ごとに得点が入ります。最後まで逆転のチャンスがあります！'],
+    mc: ['いよいよ最終ゲーム、ラストチャンスの「チーム対抗クイズ」！', 'テーマはエクザムです。代表者はランダムで選びます。チームで相談してOK、話し合った答えを代表者がタップしてください。', '正解1問ごとに得点が入ります。最後まで逆転のチャンスがあります！'],
     mcGo: 'それでは第1問！',
   },
 };
@@ -140,7 +159,7 @@ export const GAMES = {
 export const OVERVIEW = {
   flow: [
     '<b>名前を入れてチームを選ぶ</b>（A〜Eの5チーム）',
-    '待機画面で、<b>チームで相談して代表者を1人決める</b>。出る人が自分のスマホで「わたしが出る」を押します（席はそのままでOK）。',
+    '待機画面で、<b>チームで相談して代表者を1人決める</b>。出る人が自分のスマホで「わたしが出る」を押します（席はそのままでOK）。最後のチーム対抗クイズだけは、代表者がランダムで選ばれます。',
     '代表者のスマホはゲーム画面に、それ以外の人は <b>観戦画面</b> に自動で切り替わります。',
     '<b>結果発表</b> はみんなのスマホに同時に出ます。これを5ゲームくり返して、合計点で総合優勝を決めます。',
   ],
@@ -245,6 +264,12 @@ export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award
         `観戦のポイント：${g.spec}`, 'ゲーム中は、画面の下の <b>応援ボタン</b> で代表を応援できます。',
       ],
       mc: ['代表者のみなさん、席のままでOKです。スマホの「準備OK」を押してください。'],
+    });
+  } else if (isRandomPick(key)) {
+    slides.push({
+      kicker: 'Next', title: '代表者はランダムで決まります', lead: '各チームから、代表者をランダムで1人選びます。選ばれた人のスマホに「ランダムで、あなたが選ばれました」と出ます。',
+      list: ['回答のときは、<b>チームで話し合った答え</b> を代表者がタップします。', '問題はみんなのスマホにも出ます。チーム全員で考えよう！'],
+      mc: ['このゲームの代表者は、ランダムで選びます！ 選ばれた人のスマホに出ています。', '回答のときは、チームで話し合った答えを代表者がタップしてください。'],
     });
   } else {
     slides.push({
