@@ -37,6 +37,8 @@ const explainText = p => p.evaluate(() => document.querySelector('#explain')?.in
   await admin.goto(BASE + '/admin.html?mock');
   await admin.fill('#em', 'a@a'); await admin.fill('#pw', 'mock'); await admin.click('#loginForm button');
   await admin.waitForSelector('.tabs');
+  // 受付前（待機画面）→ 司会者の合図で受付開始
+  await admin.waitForSelector('[data-act="openReg"]'); await admin.click('[data-act="openReg"]'); await new Promise(r => setTimeout(r, 300));
 
   // 忘年会クイズを登録
   await admin.click('[data-tab="quiz"]');
@@ -53,14 +55,14 @@ const explainText = p => p.evaluate(() => document.querySelector('#explain')?.in
   for (const [i, t] of TEAMS.entries()) {
     const p = await newPage(browser, t, i % 2 ? 'iPhone 13' : 'iPhone SE');
     await p.goto(BASE + `/index.html?mock&p=${t}`);
-    await p.waitForSelector('#nameIn');
+    await p.waitForSelector('#startJoin').then(() => p.click('#startJoin')).then(() => p.waitForSelector('#nameIn'));
     await p.fill('#nameIn', `選手${t}`); await p.click(`.team-btn[data-team="${t}"]`); await p.click('#joinBtn');
     await p.waitForSelector('#lobbyMain');
     P[t] = { p };
   }
   // 未登録の人には出ない
   const guest = await newPage(browser, 'guest', 'iPhone SE');
-  await guest.goto(BASE + '/index.html?mock&p=guest'); await guest.waitForSelector('#nameIn');
+  await guest.goto(BASE + '/index.html?mock&p=guest'); await guest.waitForSelector('#startJoin').then(() => guest.click('#startJoin')).then(() => guest.waitForSelector('#nameIn'));
 
   // ① 大会の説明
   await admin.click('[data-act="explainOpen"][data-key="opening"]'); await sleep(500);
