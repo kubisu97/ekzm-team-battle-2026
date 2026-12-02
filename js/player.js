@@ -1287,15 +1287,16 @@ function mountJudging() {
 function mountResults() {
   const st = S.state;
   app.innerHTML = '<div id="rv"></div>';
-  const stop = mountRoundReveal($('#rv'), { be, result: S.results['r' + st.round], round: st.round, results: S.results, adjust: S.adjust, revealAt: st.revealAt, me: me()?.team });
-  return { destroy: stop };
+  // 司会者が「次を発表」を押すたびに1つずつ出る（revealStep が無い古いデータは全部出す）
+  const ctl = mountRoundReveal($('#rv'), { be, result: S.results['r' + st.round], round: st.round, results: S.results, adjust: S.adjust, me: me()?.team, step: st.revealStep ?? 99, showAt: st.revealShowAt });
+  return { update: () => ctl.update(S.state.revealStep ?? 99, S.state.revealShowAt), destroy: () => ctl.destroy() };
 }
 
 function mountFinal() {
   const st = S.state;
   app.innerHTML = '<div id="fv"></div>';
-  const stop = mountFinalReveal($('#fv'), { be, results: S.results, adjust: S.adjust, revealAt: st.revealAt, members: S.members, me: me()?.team });
-  return { destroy: stop };
+  const ctl = mountFinalReveal($('#fv'), { be, results: S.results, adjust: S.adjust, members: S.members, me: me()?.team, step: st.revealStep ?? 99, showAt: st.revealShowAt });
+  return { update: () => ctl.update(S.state.revealStep ?? 99, S.state.revealShowAt), destroy: () => ctl.destroy() };
 }
 
 boot();
