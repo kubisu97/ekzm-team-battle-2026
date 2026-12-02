@@ -146,3 +146,17 @@ test('5ゲーム構成：最後はチーム対抗クイズ、倍率はすべて1
   const tqSlides = L.explainSlides('tquiz', { tquizPts: 40 });
   assert.ok(tqSlides.some(s => /40点/.test(s.title)), 'チーム対抗クイズの説明に1問あたりの点が出る');
 });
+
+test('チーム対抗クイズの代表者はランダム：出場回数がいちばん少ない人から選ぶ', () => {
+  assert.ok(L.isRandomPick('tquiz') && !L.isRandomPick('quiz') && !L.isRandomPick('ten'));
+  const mem = { a1: { team: 'A' }, a2: { team: 'A' }, a3: { team: 'A' }, a4: { team: 'A' }, b1: { team: 'B' } };
+  const used = { a1: { r1: 'ten' }, a2: { r2: 'quiz' }, a3: { r3: 'touch', r4: 'tap' } }; // a4 だけ未出場
+  for (let i = 0; i < 20; i++) assert.equal(L.randomPicks(mem, used).A, 'a4');
+  const all1 = { a1: { r1: 'ten' }, a2: { r2: 'quiz' }, a3: { r3: 'touch' }, a4: { r4: 'tap' } }; // 全員1回ずつ → 4人全員が候補
+  const seen = new Set(); for (const r of [0, 0.3, 0.6, 0.99]) seen.add(L.randomPicks(mem, all1, () => r).A);
+  assert.equal(seen.size, 4);
+  const p = L.randomPicks(mem, {});
+  assert.equal(p.B, 'b1'); assert.equal(p.C, undefined, 'メンバーのいないチームは選ばない');
+  const slides = L.explainSlides('tquiz', { phase: 'lobby' });
+  assert.match(slides[slides.length - 1].title, /ランダム/);
+});
