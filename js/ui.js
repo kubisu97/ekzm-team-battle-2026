@@ -200,8 +200,48 @@ export function rankStripHTML(results, adjust, { me = null, title = '総合順�
   return teamStripHTML(ranking.map(r => ({ t: r.team, top: `${r.rank}位`, sub: `${r.pts}pt`, cls: r.rank === 1 ? 'top' : '' })), { me, title: `${title}<span>${played}/${TOTAL_ROUNDS} ゲーム終了</span>` });
 }
 
-/** ラウンド結果の発表演出（全端末で revealAt に合わせて同時に進行） */
-export function mountRoundReveal(host, { be, result, round, results, adjust, revealAt, me = null }) {
+/**
+ * 司会者のボタンで1つずつ出す発表（ゲーム結果・総合結果で共通）
+ * step = 出した数（下位から）。showAt = いちばん新しく出したものを見せるサーバー時刻（それまではドラムロール）
+ * 戻り値の update(step, showAt) で進める。step が減ったら（もう一度発表）最初から。
+ */
+function stepReveal(host, { be, items, onEach, onDone }) {
+  const wait = host.querySelector('.reveal-wait');
+  let shown = 0;
+  let timer = 0;
+  let doneTimer = 0;
+  const n = items.length;
+  const paintWait = () => { if (wait) wait.hidden = shown >= n; };
+  function update(step, showAt) {
+    const target = Math.max(0, Math.min(n, Number(step) || 0));
+    if (target < shown) {
+      clearTimeout(timer); clearTimeout(doneTimer);
+      items.forEach(el => el.classList.remove('shown'));
+      shown = 0;
+      onDone?.(false);
+    }
+    if (target === shown) { paintWait(); return; }
+    clearTimeout(timer);
+    // 間の分（あとから開いた人・まとめて出したとき）はすぐ見せ、いちばん新しい1つだけ合図に合わせて出す
+    for (let i = shown; i < target - 1; i++) items[i].classList.add('shown');
+    const last = target - 1;
+    const delay = perfAt(be, Number(showAt) || 0) - performance.now();
+    const show = () => {
+      items[last].classList.add('shown');
+      onEach?.(last, last === n - 1, delay > -800);
+      if (target === n) doneTimer = setTimeout(() => onDone?.(true), 1400);
+      paintWait();
+    };
+    shown = target;
+    if (delay > 50) { sfx.drum(Math.min(2.5, delay / 1000)); timer = setTimeout(show, delay); }
+    else show();
+    paintWait();
+  }
+  return { update, destroy() { clearTimeout(timer); clearTimeout(doneTimer); } };
+}
+
+/** ラウンド結果の発表（司会者が「次を発表」を押すたびに、5位から1つずつ全員のスマホに出る） */
+export function mountRoundReveal(host, { be, result, round, results, adjust, me = null, step = 0, showAt = 0 }) {
   const game = GAMES[result.game] || {};
   const rows = orderRows(result.rows);
   const seq = [...rows].reverse(); // 下位から発表
@@ -209,6 +249,7 @@ export function mountRoundReveal(host, { be, result, round, results, adjust, rev
       <div class="reveal-title"><span class="label">Result</span>
       <h2>${gameTag(result.game)}${esc(game.title || '')} 結果発表${Number(result.mult) > 1 ? `<span class="x2">得点${result.mult}倍</span>` : ''}</h2>
       <p class="fine">${result.game === 'tquiz' ? '正解数の少ないチームから順に発表。「+」は正解1問ごとの得点の合計です。' : '5位から順に発表。「+」はこのゲームの得点です。'}</p></div>
+      <p class="reveal-wait">司会者の発表を待っています<span class="wait-dots"><i></i><i></i><i></i></span></p>
       <ol class="reveal-list">${seq.map(r => `
         <li class="reveal-item ${r.rank === 1 ? 'first' : ''} ${me === r.team ? 'me' : ''}" style="${tvars(r.team)}">
           <span class="rk">${r.rank ? `${r.rank}<small>位</small>` : '<small>失格</small>'}</span>
@@ -219,31 +260,21 @@ export function mountRoundReveal(host, { be, result, round, results, adjust, rev
     </section><div class="reveal-after"></div>`;
   const items = [...host.querySelectorAll('.reveal-item')];
   const after = host.querySelector('.reveal-after');
-  const start = perfAt(be, revealAt || 0);
-  const STEP = 1500, LEAD = 1600;
-  const doneAt = start + LEAD + (items.length - 1) * STEP;
-  const timers = [];
-  const now = performance.now();
-  const showAll = () => {
-    items.forEach(i => i.classList.add('shown'));
-    after.innerHTML = `<section class="card slim">${rankStripHTML(results, adjust, { me, title: `第${round}ゲーム終了時点の総合順位` })}</section>`;
-  };
-  if (now > doneAt + 1500) { showAll(); return () => {}; }
-  if (now < start + LEAD) sfx.drum(Math.min(2, (start + LEAD - now) / 1000));
-  items.forEach((el, i) => {
-    const at = start + LEAD + i * STEP;
-    timers.push(setTimeout(() => {
-      el.classList.add('shown');
-      if (i === items.length - 1) { sfx.fanfare(); confetti(3500, [TEAM_INFO[seq[i].team].color, '#112850', '#f5c842', '#ffffff']); vibrate([60, 40, 120]); }
+  const ctl = stepReveal(host, {
+    be, items,
+    onEach(i, isLast, live) {
+      if (!live) return;
+      if (isLast) { sfx.fanfare(); confetti(3500, [TEAM_INFO[seq[i].team].color, '#112850', '#f5c842', '#ffffff']); vibrate([60, 40, 120]); }
       else sfx.reveal();
-    }, Math.max(0, at - now)));
+    },
+    onDone(done) { after.innerHTML = done ? `<section class="card slim">${rankStripHTML(results, adjust, { me, title: `第${round}ゲーム終了時点の総合順位` })}</section>` : ''; },
   });
-  timers.push(setTimeout(showAll, Math.max(0, doneAt + 1400 - now)));
-  return () => timers.forEach(clearTimeout);
+  ctl.update(step, showAt);
+  return ctl;
 }
 
-/** 総合結果発表（5位→1位、優勝チームを大きく） */
-export function mountFinalReveal(host, { be, results, adjust, revealAt, members = {}, me = null }) {
+/** 総合結果発表（司会者が「次を発表」を押すたびに5位から1つずつ。1位のあとに優勝チームを大きく） */
+export function mountFinalReveal(host, { be, results, adjust, members = {}, me = null, step = 0, showAt = 0 }) {
   const totals = computeTotals(results, adjust);
   const ranking = overallRanking(totals);
   const seq = [...ranking].reverse();
@@ -251,6 +282,7 @@ export function mountFinalReveal(host, { be, results, adjust, revealAt, members 
   const memberNames = t => { const ns = Object.values(members || {}).filter(m => m.team === t).map(m => m.name); return ns.map((n, i) => `<span class="seg">${esc(n)}${i < ns.length - 1 ? '・' : ''}</span>`).join(''); };
   host.innerHTML = `<section class="card final-card">
       <div class="reveal-title"><span class="label">Final Result</span><h2>総合結果発表</h2><p class="fine">${TOTAL_ROUNDS}ゲームの合計点で、5位から順に発表します。</p></div>
+      <p class="reveal-wait">司会者の発表を待っています<span class="wait-dots"><i></i><i></i><i></i></span></p>
       <ol class="reveal-list final">${seq.map(r => `
         <li class="reveal-item ${r.rank === 1 ? 'first' : ''} ${me === r.team ? 'me' : ''}" style="${tvars(r.team)}">
           <span class="rk">${r.rank}<small>位</small></span>${teamBadge(r.team)}
@@ -261,22 +293,23 @@ export function mountFinalReveal(host, { be, results, adjust, revealAt, members 
     </section>`;
   const items = [...host.querySelectorAll('.reveal-item')];
   const champ = host.querySelector('.champion');
-  const start = perfAt(be, revealAt || 0);
-  const STEP = 1900, LEAD = 2200;
-  const now = performance.now();
-  const doneAt = start + LEAD + (items.length - 1) * STEP;
-  const timers = [];
-  if (now > doneAt + 2000) { items.forEach(i => i.classList.add('shown')); champ.classList.add('shown'); return () => {}; }
-  if (now < start + LEAD) sfx.drum(Math.min(2.2, (start + LEAD - now) / 1000));
-  items.forEach((el, i) => {
-    timers.push(setTimeout(() => { el.classList.add('shown'); sfx.reveal(); }, Math.max(0, start + LEAD + i * STEP - now)));
+  const ctl = stepReveal(host, {
+    be, items,
+    onEach(i, isLast, live) {
+      if (!live) return;
+      if (isLast) sfx.fanfare(); else sfx.reveal();
+    },
+    onDone(done) {
+      const was = champ.classList.contains('shown');
+      champ.classList.toggle('shown', done);
+      if (done && !was) {
+        vibrate([80, 60, 80, 60, 200]);
+        confetti(6000, champs.map(c => TEAM_INFO[c.team].color).concat(['#112850', '#f5c842', '#e50012', '#009844']));
+      }
+    },
   });
-  timers.push(setTimeout(() => {
-    champ.classList.add('shown');
-    sfx.fanfare(); vibrate([80, 60, 80, 60, 200]);
-    confetti(6000, champs.map(c => TEAM_INFO[c.team].color).concat(['#112850', '#f5c842', '#e50012', '#009844']));
-  }, Math.max(0, doneAt + 900 - now)));
-  return () => timers.forEach(clearTimeout);
+  ctl.update(step, showAt);
+  return ctl;
 }
 
 export function rosterHTML(members, { me = null, used = {}, online = null } = {}) {
