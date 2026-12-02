@@ -99,8 +99,20 @@ async function shot(p, name) { await p.screenshot({ path: `${SHOTS}/${name}.png`
   const ROUNDS = 5;
   for (let round = 1; round <= ROUNDS; round++) {
     await admin.waitForSelector('[data-act="announce"]');
+    const gameNow = await admin.$eval('#gameSel', s => s.value);
+    if (gameNow === 'tquiz') {
+      // チーム対抗クイズは代表者がランダムで決まっている（立候補ボタンは出ない）
+      await sleep(600);
+      const pick = (await (await fetch(BASE + '/__mock/get?path=pick')).json()).value || {};
+      console.log(`round ${round} tquiz random picks:`, TEAMS.map(t => `${t}:${pick[t] ? uidMap[pick[t]]?.name : '-'}`).join(' '));
+      const chosen = uidMap[pick.A];
+      const txt = chosen ? await chosen.p.textContent('#lobbyPick') : '';
+      console.log('tquiz chosen player sees:', txt.includes('ランダムであなたが選ばれました') ? 'OK ランダムで選ばれた表示' : 'NG');
+      console.log('tquiz pick buttons hidden:', (await Promise.all(players.map(pl => pl.p.$('#pickBtn')))).every(x => !x) ? 'OK' : 'NG');
+      await shot(chosen.p, `r${round}-a0-random-picked`);
+    }
     // 各チームで1人が「わたしが出る！」を押す（2巡目以降は出場済みなので確認ダイアログ→OK）
-    for (let t = 0; t < 5; t++) {
+    for (let t = 0; t < 5 && gameNow !== 'tquiz'; t++) {
       const pl = players[((round - 1) % 2) * 5 + t];
       await pl.p.waitForSelector('#pickBtn');
       if (round === 1 && t === 0) await shot(pl.p, `r${round}-a0-pick`);
