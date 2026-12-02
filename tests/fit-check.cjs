@@ -123,10 +123,10 @@ async function measure(p, step) {
     }
     await admin.click('[data-act="finish"]'); await sleep(500);
     await measure(specI, `15-${g}-judging`);
-    await admin.click('[data-act="publish"]'); await sleep(1200 + 1600 + 5 * 1500 + 1800);
+    await admin.click('[data-act="publish"]'); await sleep(800); await admin.click('[data-act="revealAll"]'); await sleep(3500);
     await measure(specI, `16-${g}-results`); await measure(specA, `16-${g}-results`);
   }
-  await admin.click('[data-act="final"]'); await sleep(1500 + 2200 + 4 * 1900 + 3000);
+  await admin.click('[data-act="final"]'); await sleep(800); await admin.click('[data-act="revealAll"]'); await sleep(3500);
   await measure(specI, '20-final'); await measure(specA, '20-final');
   await admin.click('[data-act="announceAwards"]'); await sleep(1200 + 1800 + 4500 + 1800);
   await measure(specI, '21-awards'); await measure(specA, '21-awards');
