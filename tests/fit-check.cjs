@@ -91,7 +91,12 @@ async function measure(p, step) {
   for (const g of ['ten', 'quiz', 'touch', 'tap', 'tquiz']) {
     if (g !== 'ten') { await admin.click('[data-act="next"]'); await sleep(500); }
     await measure(reps.A, `10-${g}-lobby-before`);
-    for (const t of TEAMS) await reps[t].click('#pickBtn');
+    if (g === 'tquiz') { // チーム対抗クイズは代表者がランダム。測りやすいよう、いつもの代表に合わせる（司会者の緊急指定と同じ書き込み）
+      const value = {};
+      for (const t of TEAMS) value['pick/' + t] = await reps[t].evaluate(() => { for (let i = 0; i < sessionStorage.length; i++) { const k = sessionStorage.key(i); if (k.startsWith('mock-user-')) return JSON.parse(sessionStorage.getItem(k)).uid; } return null; });
+      await fetch(BASE + '/__mock/write', { method: 'POST', body: JSON.stringify({ uid: 'uBDBPDOsN9OphJoSg1KHAIXonSA2', op: 'update', value }) });
+      await sleep(400);
+    } else for (const t of TEAMS) await reps[t].click('#pickBtn');
     await sleep(400);
     await measure(reps.A, `11-${g}-lobby-rep`); await measure(specI, `11-${g}-lobby-spec`);
     if (g === 'quiz' || g === 'tquiz') { await admin.click('[data-act="autoQuiz"]'); await sleep(200); }
