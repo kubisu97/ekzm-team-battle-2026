@@ -862,6 +862,8 @@ details.more > summary { font-size: 13px; padding: 2px 0; }
 /* 1画面化（3回目の詰め） */
 .now .txt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; }
+.random-pick { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--cream-yellow); border: 1.5px solid var(--navy); font-size: 14px; line-height: 1.6; }
+.random-pick b { font-size: 16px; }
 .pick-row span { min-width: 0; }
 .pick-row .btn { flex: none; }
 .game-top.one { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
