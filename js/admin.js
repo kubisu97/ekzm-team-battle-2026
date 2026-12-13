@@ -205,10 +205,19 @@ const dummyCount = () => Object.keys(D.members || {}).filter(isDummy).length;
 /** 受付前（QR を読んだ人は待機画面）のあいだ、どのタブにも出す「参加受付を開始する」 */
 function entryBar() {
   if (D.config?.regOpen || !D.config?.preOpen) return '';
+  const ex = D.state?.explain;
+  if (ex?.key === 'opening') {
+    return `<section class="card entry-bar">
+    <div class="rh-head"><span class="rh-tag">受付前</span><b>大会の説明中（登録前の人のスマホにも出ています）</b></div>
+    <p class="fine">「進行」タブで説明を進めてください。最後のページの「説明を終えて参加受付を開始する」で、全員のスマホに「参加する」ボタンが出ます。</p>
+    ${tab === 'control' ? '' : '<button class="btn btn-go" data-tab="control">進行タブで説明を進める <span class="arr">→</span></button>'}
+  </section>`;
+  }
   return `<section class="card entry-bar">
     <div class="rh-head"><span class="rh-tag">受付前</span><b>QR を読んだ人には「合図があるまでお待ちください」と出ています</b></div>
-    <button class="btn btn-go btn-xl" data-act="openReg">参加受付を開始する（合図） <span class="arr">→</span></button>
-    <p class="fine">押すと、待っている人のスマホに「参加する」ボタンが出ます。</p>
+    <p class="fine">おすすめの流れ：① 大会の説明（登録前の人のスマホにも出ます）→ ② 最後のページで「チームの登録をお願いします」→ 参加受付を開始</p>
+    <button class="btn btn-go btn-xl" data-act="explainOpen" data-key="opening">① 大会の説明を始める <span class="arr">→</span></button>
+    <button class="btn btn-ghost btn-sm" data-act="openReg">説明せずに参加受付を開始する</button>
   </section>`;
 }
 
@@ -291,7 +300,7 @@ function explainCard(st) {
   if (!L.EXPLAIN_PHASES.includes(st.phase)) return '';
   const ex = st.explain;
   const g = L.GAMES[st.game];
-  const opts = { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config), tquizPts: L.tquizPtsOf(D.config) };
+  const opts = { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config), tquizPts: L.tquizPtsOf(D.config), entry: L.isEntryWait(D.config) };
   if (!ex?.key) {
     const first = st.round === 1 && st.phase === 'lobby';
     const nOpen = L.explainSlides('opening', opts).length;
@@ -304,22 +313,23 @@ function explainCard(st) {
         <button class="btn ${first ? 'btn-ghost' : 'btn-primary'} btn-block" data-act="explainOpen" data-key="${esc(st.game)}">GAME ${g.num}「${esc(g.title)}」の説明を始める（${nGame}ページ）</button>
         ${first ? '' : '<button class="btn btn-ghost btn-sm" data-act="explainOpen" data-key="opening">大会全体の説明をもう一度出す</button>'}
       </div>
-      ${first ? '<p class="fine">おすすめの順番：①大会の説明 → ②GAME 01 の説明 → ③チームで代表者決め</p>' : ''}
+      ${first ? '<p class="fine">おすすめの順番：①大会の説明（受付前）→ ②参加受付 → ③GAME 01 の説明 → ④チームで代表者決め</p>' : ''}
     </section>`;
   }
   const slides = L.explainSlides(ex.key, opts);
   const page = Math.min(Math.max(Number(ex.page) || 0, 0), slides.length - 1);
   const sl = slides[page];
   const last = page >= slides.length - 1;
+  const entryEnd = last && ex.key === 'opening' && opts.entry;
   return `<section class="card explain-ctl live">
     ${head('Explain', `${esc(explainName(ex.key))}を表示中`, `<span class="chip ok">${page + 1} / ${slides.length}</span>`)}
     <div class="xpreview" aria-label="参加者のスマホに出ている画面">${explainSlideHTML(sl)}</div>
-    ${mcHTML(sl?.mc || [], last ? '最後のページです。「説明を終わる」で全員のスマホが元の画面に戻ります。' : '読み終わったら「次へ」。全員のスマホのページが進みます。')}
+    ${mcHTML(sl?.mc || [], entryEnd ? '最後のページです。読み終わったら「説明を終えて参加受付を開始する」。全員のスマホに「参加する」ボタンが出ます。' : last ? '最後のページです。「説明を終わる」で全員のスマホが元の画面に戻ります。' : '読み終わったら「次へ」。全員のスマホのページが進みます。')}
     <div class="xnav">
       <button class="btn btn-ghost" data-act="explainMove" data-d="-1" ${page === 0 ? 'disabled' : ''}>← 前へ</button>
-      ${last ? '<button class="btn btn-primary" data-act="explainClose">説明を終わる</button>' : '<button class="btn btn-go" data-act="explainMove" data-d="1">次へ <span class="arr">→</span></button>'}
+      ${entryEnd ? '<button class="btn btn-go" data-act="explainOpenReg">説明を終えて参加受付を開始する <span class="arr">→</span></button>' : last ? '<button class="btn btn-primary" data-act="explainClose">説明を終わる</button>' : '<button class="btn btn-go" data-act="explainMove" data-d="1">次へ <span class="arr">→</span></button>'}
     </div>
-    ${last ? '' : '<button class="btn btn-ghost btn-sm" data-act="explainClose">途中で説明を閉じる</button>'}
+    ${entryEnd ? '<button class="btn btn-ghost btn-sm" data-act="explainClose">説明だけ閉じる（参加受付はまだ始めない）</button>' : last ? '' : '<button class="btn btn-ghost btn-sm" data-act="explainClose">途中で説明を閉じる</button>'}
   </section>`;
 }
 
@@ -831,15 +841,21 @@ const ACTIONS = {
     if (key !== 'opening' && !L.GAMES[key]) throw new Error('説明が見つかりません');
     if (!L.EXPLAIN_PHASES.includes(D.state?.phase)) throw new Error('ゲーム中は説明を出せません');
     await be.update({ 'state/explain': { key, page: 0, at: be.TS }, 'state/updatedAt': be.TS });
+    tab = 'control'; // 説明の操作は「進行」タブに出る
     window.scrollTo(0, 0);
   },
   async explainMove(b) {
     const st = D.state;
     const ex = st?.explain;
     if (!ex?.key) return;
-    const n = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config), tquizPts: L.tquizPtsOf(D.config) }).length;
+    const n = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config), tquizPts: L.tquizPtsOf(D.config), entry: L.isEntryWait(D.config) }).length;
     const page = Math.min(Math.max((Number(ex.page) || 0) + Number(b.dataset.d || 1), 0), n - 1);
     await be.update({ 'state/explain/page': page, 'state/updatedAt': be.TS });
+  },
+  /** 大会の説明を閉じて、そのまま参加受付を開始する（受付前の説明の最後のページ） */
+  async explainOpenReg() {
+    await be.update({ 'state/explain': null, 'state/updatedAt': be.TS, 'config/regOpen': true, 'config/preOpen': null });
+    toast('参加受付を開始しました。みなさんのスマホに「参加する」ボタンが出ています', 'ok', 5000);
   },
   async explainClose() {
     await be.update({ 'state/explain': null, 'state/updatedAt': be.TS });

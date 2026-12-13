@@ -175,21 +175,23 @@ export const OVERVIEW = {
 
 // ---------- 説明スライド（司会者のボタンで全員のスマホに同時表示） ----------
 export const EXPLAIN_PHASES = ['lobby', 'ready'];
+/** 受付前（参加受付の合図の前）か。このあいだは、登録前の人にも大会の説明が出て、最後に「チームの登録」のページがつく */
+export const isEntryWait = config => !!(config?.preOpen && !config?.regOpen);
 const plain = h => String(h).replace(/<[^>]+>/g, '');
 
 /**
  * 説明スライドの中身。key は 'opening'（大会全体）または各ゲームのキー。
  * 文字列のうち steps / list / games の各項目だけは固定文のHTML（<b>など）を含む。
  */
-export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award2 = DEFAULT_AWARD2, tquizPts = TQUIZ_PTS_DEFAULT } = {}) {
+export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award2 = DEFAULT_AWARD2, tquizPts = TQUIZ_PTS_DEFAULT, entry = false } = {}) {
   const m = Number(mult) || 1;
   const a2 = AWARDS[AWARD2_OPTIONS.includes(award2) ? award2 : DEFAULT_AWARD2];
   if (key === 'opening') {
     return [
       {
-        kicker: 'EKZM TEAM BATTLE 2026', title: 'チーム対抗ゲーム大会、はじめます！', teams: true,
-        lead: '5チームに分かれて、5つのゲームで対決。合計点がいちばん多いチームが総合優勝です。',
-        mc: ['お待たせしました！ここからは「EKZM TEAM BATTLE 2026」、チーム対抗ゲーム大会です！', '5チームに分かれて5つのゲームで対決して、合計点がいちばん多いチームが総合優勝です。'],
+        kicker: 'Surprise!', title: 'サプライズ企画！ チーム対抗ゲーム大会、はじめます', teams: true,
+        lead: '「EKZM TEAM BATTLE 2026」。5チームに分かれて、5つのゲームで対決。合計点がいちばん多いチームが総合優勝です。',
+        mc: ['お待たせしました！ ここでサプライズ企画です。「EKZM TEAM BATTLE 2026」、チーム対抗ゲーム大会を始めます！', '5チームに分かれて5つのゲームで対決して、合計点がいちばん多いチームが総合優勝です。'],
       },
       {
         kicker: 'Games', title: '今日の5つのゲーム', games: true,
@@ -228,8 +230,19 @@ export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award
           '<b>マナーモードを解除</b> すると効果音が鳴ります',
           '迷ったら、画面のいちばん上の <b>「いまやること」</b> を見てください',
         ],
-        mc: ['代表者はなるべく交代して、チームの全員が1回は代表者になるのが目安です。', '迷ったら、スマホのいちばん上の「いまやること」を見てください。それでは、さっそくいきましょう！'],
+        mc: ['代表者はなるべく交代して、チームの全員が1回は代表者になるのが目安です。', entry ? '迷ったら、スマホのいちばん上の「いまやること」を見てください。' : '迷ったら、スマホのいちばん上の「いまやること」を見てください。それでは、さっそくいきましょう！'],
       },
+      ...(entry ? [{
+        kicker: 'Entry', title: 'それでは、チームの登録をお願いします！',
+        lead: 'このあと、スマホに「参加する」ボタンが出ます。押して、自分のチームと名前を登録してください。',
+        steps: [
+          '<b>「参加する」</b> ボタンを押す',
+          '自分のチーム（A〜E）をタップ。<b>テーブルの立て札</b> に書いてあるチームです',
+          '名前を入れて、<b>「◯チームで参加する」</b> を押したら登録完了',
+        ],
+        note: '名前はニックネームでもOKです。',
+        mc: ['それでは、チームの登録をお願いします！', 'このあとスマホに「参加する」ボタンが出ます。押して、テーブルの立て札に書いてあるチームと、名前を登録してください。'],
+      }] : []),
     ];
   }
   const g = GAMES[key];

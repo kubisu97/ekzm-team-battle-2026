@@ -333,7 +333,8 @@ function paintExplain() {
   const st = S.state;
   const ex = st?.explain;
   const pageKey = ex?.key ? `${ex.key}|${ex.page}|${st.phase}` : null;
-  const show = !!(ex?.key && me() && L.EXPLAIN_PHASES.includes(st.phase) && explainClosed !== pageKey);
+  // 大会の説明は、登録前の人にも出す（受付前に説明してから「参加する」で登録する流れ）
+  const show = !!(ex?.key && (me() || ex.key === 'opening') && L.EXPLAIN_PHASES.includes(st.phase) && explainClosed !== pageKey);
   let el = $('#explain');
   if (!show) {
     if (el) { el.id = ''; el.classList.add('out'); setTimeout(() => el.remove(), 260); }
@@ -341,7 +342,7 @@ function paintExplain() {
     explainShown = null;
     return;
   }
-  const slides = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(S.config), tquizPts: L.tquizPtsOf(S.config) });
+  const slides = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(S.config), tquizPts: L.tquizPtsOf(S.config), entry: L.isEntryWait(S.config) });
   if (!slides.length) return;
   const page = Math.min(Math.max(Number(ex.page) || 0, 0), slides.length - 1);
   const k = `${ex.key}|${page}|${slides.length}|${st.phase}|${isRep() ? 'rep' : ''}|${S.prog?.[uid]?.ok ? 'ok' : ''}|${myTeamPicked() ? 'p' : ''}`;
@@ -384,7 +385,7 @@ function paintNow() {
   const m = me();
   let h = '';
   if (kind === 'join') {
-    if (!S.config?.regOpen && S.config?.preOpen) h = nowHTML({ tag: 'まだです', title: '栗栖から合図があるまでお待ちください', sub: '合図があると「参加する」ボタンが出ます', kind: 'wait' });
+    if (!S.config?.regOpen && S.config?.preOpen) h = nowHTML({ tag: 'まだです', title: '栗栖から合図があるまでお待ちください', sub: 'まもなく大会の説明が始まります', kind: 'wait' });
     else if (!S.config?.regOpen) h = nowHTML({ tag: '受付終了', title: '参加受付は締め切られています', sub: '参加したい場合は司会者に声をかけてください', kind: 'wait' });
     else if (!joinState.form) h = nowHTML({ tag: 'スタート', title: '「参加する」を押そう', sub: '押すと、チームと名前の入力に進みます', kind: 'act' });
     else if (!joinState.team) h = nowHTML({ tag: 'STEP 1/3', title: '自分のチーム（A〜E）をタップ', sub: 'テーブルの立て札に書いてあるチームです', kind: 'act' });
@@ -498,7 +499,7 @@ function mountJoin() {
     gate.dataset.k = key;
     if (!form.hidden) { gate.innerHTML = ''; return; }
     gate.innerHTML = pre
-      ? `<div class="gate-wait"><span class="label">Please wait</span><p class="gw-main">栗栖から合図があるまで<br>お待ちください</p><p class="gw-sub">（QRは読むなと書いてありましたよね？）</p><p class="fine">合図があると、この画面に「参加する」ボタンが出ます。画面はこのまま開いておいてOKです。</p><div class="wait-dots"><i></i><i></i><i></i></div></div>`
+      ? `<div class="gate-wait"><span class="label">Please wait</span><p class="gw-main">栗栖から合図があるまで<br>お待ちください</p><p class="gw-sub">（QRは読むなと書いてありましたよね？）</p><p class="fine">まもなく、この画面で大会の説明が始まります。説明が終わると「参加する」ボタンが出ます。画面はこのまま開いておいてOKです。</p><div class="wait-dots"><i></i><i></i><i></i></div></div>`
       : open
         ? `${waited ? '<p class="gate-go">お待たせしました！</p>' : ''}<button class="btn btn-primary btn-xl" id="startJoin">参加する <span class="arr">→</span></button><p class="fine">押すと、チームと名前の入力に進みます。</p>`
         : '<p class="note warn">参加受付は締め切られています。参加したい場合は司会者に声をかけてください。</p>';
