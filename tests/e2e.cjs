@@ -113,7 +113,7 @@ async function shot(p, name) { await p.screenshot({ path: `${SHOTS}/${name}.png`
       console.log('tquiz pick buttons hidden:', (await Promise.all(players.map(pl => pl.p.$('#pickBtn')))).every(x => !x) ? 'OK' : 'NG');
       await shot(chosen.p, `r${round}-a0-random-picked`);
     }
-    // 各チームで1人が「わたしが出る！」を押す（2巡目以降は出場済みなので確認ダイアログ→OK）
+    // 各チームで1人が「代表者として参加する」を押す（2巡目以降は出場済みなので確認ダイアログ→OK）
     for (let t = 0; t < 5 && gameNow !== 'tquiz'; t++) {
       const pl = players[((round - 1) % 2) * 5 + t];
       await pl.p.waitForSelector('#pickBtn');

@@ -861,6 +861,7 @@ details.more > summary { font-size: 13px; padding: 2px 0; }
 .hero-join .eyebrow { margin: 0; }
 /* 1画面化（3回目の詰め） */
 .now .txt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-label { min-width: 0; text-align: center; line-height: 1.4; }
 .pick-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; }
 .reveal-wait { margin: 0 0 10px; text-align: center; font-weight: 800; color: var(--ink-60); }
 .reveal-wait .wait-dots { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; }
@@ -922,3 +923,51 @@ details.more > summary { font-size: 13px; padding: 2px 0; }
 }
 @media (max-width: 360px) { .reveal-item .who small { white-space: normal; } }
 [hidden] { display: none !important; }
+
+/* ---------- 最終チャンス演出（パチンコ風カットイン。js/ui.js playChance） ---------- */
+.chance { position: fixed; inset: 0; z-index: 145; overflow: hidden; pointer-events: none; background: #000; color: #fff; animation: chOut .5s ease-in 6s forwards; }
+.ch-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 0 calc(11% + 126px + env(safe-area-inset-bottom)); animation: chShake .5s linear 1.32s; }
+.ch-rays { position: absolute; left: 50%; top: 50%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, #e50012 0deg 9deg, #ffc400 9deg 18deg);
+  animation: chIn .15s 1.3s forwards, spin 4s linear 1.3s infinite; }
+.ch-rainbow { background: repeating-conic-gradient(from 0deg, #ff1a2e 0deg 10deg, #ff8a00 10deg 20deg, #ffe600 20deg 30deg, #19c45a 30deg 40deg, #1e90ff 40deg 50deg, #a24bff 50deg 60deg);
+  animation: chIn .12s 2.6s forwards, spin 2.4s linear 1.3s infinite, chHue 1.2s linear 2.6s infinite; }
+.ch-glow { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 46%, rgba(0, 0, 0, .7) 0 26%, rgba(0, 0, 0, .25) 52%, transparent 75%); animation: chIn .15s 1.3s forwards; }
+.ch-main { position: relative; display: flex; flex-direction: column; align-items: center; transform: rotate(-7deg); opacity: 0;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 5px 0 #8a000c) drop-shadow(0 0 22px rgba(255, 30, 60, .9));
+  animation: chSlam .28s cubic-bezier(.2, 1.4, .4, 1) 1.3s forwards, chPulse .5s ease-in-out 1.9s infinite alternate; }
+.ch-main b { display: block; font-family: var(--font); font-weight: 900; line-height: .98; letter-spacing: -.02em; white-space: nowrap; color: transparent;
+  background: linear-gradient(180deg, #fffbe3 0%, #ffe45c 34%, #d99a00 50%, #fff0a0 62%, #c47f00 100%); -webkit-background-clip: text; background-clip: text;
+  -webkit-text-stroke: 2px #6d0008; }
+.ch-l1 { font-size: min(19vw, 128px, 10vh); }
+.ch-l2 { font-size: min(23vw, 156px, 12.5vh); }
+.ch-l3 { font-size: min(19vw, 128px, 10vh); letter-spacing: -.12em !important; margin-top: -.05em; }
+.ch-sub { position: absolute; left: 0; right: 0; bottom: calc(11% + env(safe-area-inset-bottom)); padding: 10px 16px 12px; text-align: center; line-height: 1.35; transform: translateX(-110%);
+  background: linear-gradient(90deg, transparent, rgba(200, 0, 16, .94) 10%, rgba(200, 0, 16, .94) 90%, transparent); box-shadow: 0 0 0 2px #ffd34d inset;
+  animation: chSub .35s cubic-bezier(.2, .9, .3, 1) 2.1s forwards; }
+.ch-sub small { display: block; font-family: var(--en); font-weight: 700; font-size: 14px; letter-spacing: .08em; color: #ffe27a; }
+.ch-sub b { display: block; font-weight: 900; font-size: min(8vw, 38px); white-space: nowrap; text-shadow: 0 2px 0 #6d0008; }
+.ch-pre { position: absolute; inset: 0; display: grid; place-items: center; background: #000; animation: chPre 1.3s forwards; }
+.ch-pre span { font-weight: 900; font-size: min(42vw, 260px); line-height: 1; color: #fff; text-shadow: 0 0 30px #ff2040; animation: blink .2s steps(1) infinite; }
+.ch-flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: chFlash 1.6s ease-out 1.3s; }
+.ch-pchan { position: relative; height: min(24vh, 200px); margin-top: 3.5vh; opacity: 0; animation: chPIn .55s cubic-bezier(.3, 1.5, .5, 1) 1.5s forwards, chFlip .6s ease-in-out 2.6s; }
+.ch-pchan img { display: block; height: 100%; width: auto; transform-origin: 50% 100%; filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 2px #fff) drop-shadow(0 8px 6px rgba(0, 0, 0, .45)); animation: chHop .42s ease-in-out 2.05s infinite alternate; }
+@keyframes chPIn { 0% { opacity: 1; transform: translateY(70vh) rotate(-25deg); } 100% { opacity: 1; transform: none; } }
+@keyframes chFlip { from { transform: perspective(700px) rotateY(0); } to { transform: perspective(700px) rotateY(360deg); } }
+@keyframes chHop { from { transform: translateY(0) rotate(-9deg) scale(1.03, .96); } to { transform: translateY(-18px) rotate(9deg) scale(.98, 1.03); } }
+@keyframes chIn { to { opacity: 1; } }
+@keyframes chOut { to { opacity: 0; visibility: hidden; } }
+@keyframes chSlam { from { transform: rotate(-7deg) scale(3.2); opacity: 0; } to { transform: rotate(-7deg) scale(1); opacity: 1; } }
+@keyframes chPulse { from { transform: rotate(-7deg) scale(1); } to { transform: rotate(-7deg) scale(1.06); } }
+@keyframes chShake { 0%, 100% { transform: none; } 10% { transform: translate(-14px, 8px); } 25% { transform: translate(12px, -10px); } 40% { transform: translate(-10px, -6px); } 55% { transform: translate(8px, 8px); } 70% { transform: translate(-5px, 3px); } 85% { transform: translate(3px, -2px); } }
+@keyframes chHue { to { filter: hue-rotate(360deg); } }
+@keyframes chSub { to { transform: none; } }
+@keyframes chFlash { 0% { opacity: .95; } 22% { opacity: 0; } 80% { opacity: 0; } 82% { opacity: .75; } 100% { opacity: 0; } }
+@keyframes chPre {
+  0%, 24%, 49%, 74% { background: #000; } 12%, 37%, 62% { background: #a0000c; } 87% { background: #e50012; }
+  99% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; }
+}
+.btn-chance { background: linear-gradient(180deg, #ff2a3a, #c00010); border-color: #8a000c; color: #fff; font-weight: 900; box-shadow: 0 0 0 3px #f5c842; }
+.chance-ctl { margin-top: 14px; padding: 12px; border: 2px dashed var(--red); border-radius: var(--radius); background: #fff4f4; }
+.chance-ctl .btn { width: 100%; margin-top: 0; }
+.chance-ctl .fine { margin: 8px 0 0; }

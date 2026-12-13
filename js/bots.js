@@ -1,9 +1,9 @@
 // 通しテスト用：疑似参加者（ボット）とセキュリティ検査
 // 管理者でログイン済みのブラウザでのみ動作する（admin.html で先にログイン）
-import { createBackend, errMsg } from './db.js?v=11';
-import * as L from './logic.js?v=11';
-import { joinTeam, submitResult, markProg, sendLive } from './actions.js?v=11';
-import { $, esc } from './ui.js?v=11';
+import { createBackend, errMsg } from './db.js?v=12';
+import * as L from './logic.js?v=12';
+import { joinTeam, submitResult, markProg, sendLive } from './actions.js?v=12';
+import { $, esc } from './ui.js?v=12';
 
 const log = (msg, cls = '') => {
   const el = document.createElement('div');

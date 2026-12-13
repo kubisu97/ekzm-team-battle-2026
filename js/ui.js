@@ -1,6 +1,6 @@
 // 参加者画面・管理画面で共通の表示部品
-import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, TOTAL_ROUNDS, TQUIZ_PTS_DEFAULT, orderRows, computeTotals, overallRanking } from './logic.js?v=11';
-import { sfx, confetti, vibrate } from './fx.js?v=11';
+import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, TOTAL_ROUNDS, TQUIZ_PTS_DEFAULT, orderRows, computeTotals, overallRanking } from './logic.js?v=12';
+import { sfx, confetti, vibrate } from './fx.js?v=12';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -310,6 +310,34 @@ export function mountFinalReveal(host, { be, results, adjust, members = {}, me =
   });
   ctl.update(step, showAt);
   return ctl;
+}
+
+/**
+ * 最終チャンス演出（パチンコ風の全画面カットイン、約6.6秒）。司会者が結果発表中に出すと全員のスマホに同時に出る
+ * 0〜1.3秒：赤点滅のサイレン → 1.3秒：「最終チャンス！！！」が叩きつけられる → 2.6秒：背景が虹色に変化 → 6秒でフェードアウト
+ * 1.5秒：Pちゃんが下から飛び出して、2.6秒にくるっと回り、そのあとは跳ねながら左右に揺れる
+ * sub は1行ずつの配列（行の途中で折り返さないように）
+ */
+export const CHANCE_MS = 6600;
+export const CHANCE_IMG = 'img/pchan.png?v=12'; // 会社のマスコット Pちゃん
+export function playChance({ note = '', sub = [] } = {}) {
+  const lines = [].concat(sub).filter(Boolean);
+  document.querySelector('.chance')?.remove();
+  const el = document.createElement('div');
+  el.className = 'chance';
+  el.setAttribute('role', 'alert');
+  el.innerHTML = `<div class="ch-stage">
+      <div class="ch-rays"></div><div class="ch-rays ch-rainbow"></div><div class="ch-glow"></div>
+      <div class="ch-main" aria-label="最終チャンス！！！"><b class="ch-l1">最終</b><b class="ch-l2">チャンス</b><b class="ch-l3">！！！</b></div>
+      <div class="ch-pchan"><img src="${CHANCE_IMG}" alt="Pちゃん"></div>
+      ${lines.length || note ? `<div class="ch-sub">${note ? `<small>${esc(note)}</small>` : ''}${lines.map(l => `<b>${esc(l)}</b>`).join('')}</div>` : ''}
+    </div>
+    <div class="ch-pre"><span>！？</span></div><div class="ch-flash"></div>`;
+  document.body.appendChild(el);
+  sfx.chance();
+  vibrate([80, 80, 80, 80, 80, 80, 80, 740, 400]);
+  const t = setTimeout(() => el.remove(), CHANCE_MS);
+  return () => { clearTimeout(t); el.remove(); };
 }
 
 export function rosterHTML(members, { me = null, used = {}, online = null } = {}) {

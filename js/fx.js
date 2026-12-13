@@ -84,6 +84,17 @@ export const sfx = {
   foul: () => { tone(160, 0.5, { type: 'sawtooth', vol: 0.25, slide: 0.5 }); },
   drum: (sec = 2) => { for (let i = 0; i < sec * 16; i++) noise(0.05, { vol: 0.08 + (i / (sec * 16)) * 0.12, at: i / 16, from: 900, to: 300, type: 'lowpass' }); },
   reveal: () => { tone(988, 0.1, { type: 'triangle', vol: 0.25 }); tone(1319, 0.22, { type: 'triangle', vol: 0.25, at: 0.08 }); },
+  // 最終チャンス演出：キュイン×3（サイレン）→ 1.3秒でドン → 駆け上がるファンファーレ → キラキラ
+  chance: () => {
+    tone(480, 0.42, { type: 'sawtooth', vol: 0.15, slide: 5 });
+    tone(480, 0.42, { type: 'sawtooth', vol: 0.15, slide: 5, at: 0.42 });
+    tone(620, 0.46, { type: 'square', vol: 0.12, slide: 4, at: 0.84 });
+    tone(70, 0.7, { type: 'sine', vol: 0.65, slide: 0.45, at: 1.3 });
+    noise(0.55, { vol: 0.5, at: 1.3, from: 6000, to: 200, q: 0.5 });
+    [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone(f, i === 5 ? 0.8 : 0.12, { type: 'square', vol: 0.16, at: 1.5 + i * 0.09 }));
+    for (let i = 0; i < 12; i++) tone(2000 + Math.random() * 1600, 0.06, { type: 'triangle', vol: 0.07, at: 2.4 + i * 0.07 });
+    tone(880, 0.5, { type: 'sawtooth', vol: 0.1, slide: 3, at: 2.6 });
+  },
   fanfare: () => {
     const n = [523, 659, 784, 1046, 784, 1046, 1318];
     n.forEach((f, i) => tone(f, i === n.length - 1 ? 0.6 : 0.14, { type: 'square', vol: 0.2, at: i * 0.13 }));

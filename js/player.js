@@ -1,14 +1,14 @@
 // 参加者・観戦画面
-import { createBackend, errMsg } from './db.js?v=11';
-import * as L from './logic.js?v=11';
-import { joinTeam, submitResult, markProg, sendLive, startPresence } from './actions.js?v=11';
-import { sfx, vibrate, flash, wantAwake, isMuted, setMuted, confetti } from './fx.js?v=11';
+import { createBackend, errMsg } from './db.js?v=12';
+import * as L from './logic.js?v=12';
+import { joinTeam, submitResult, markProg, sendLive, startPresence } from './actions.js?v=12';
+import { sfx, vibrate, flash, wantAwake, isMuted, setMuted, confetti } from './fx.js?v=12';
 import {
   $, esc, tvars, teamBadge, toast, perfAt, waitUntil, countdownOverlay,
   scoreboardHTML, mountRoundReveal, mountFinalReveal, rosterHTML, teamStripHTML, rankStripHTML,
   head, gameTag, cubeSVG, ICON, howtoHTML, pointsHTML, openHelp, progressHTML, nowHTML,
-  explainSlideHTML, explainName,
-} from './ui.js?v=11';
+  explainSlideHTML, explainName, playChance, CHANCE_IMG,
+} from './ui.js?v=12';
 
 const params = new URLSearchParams(location.search);
 const slotParam = (params.get('p') || '').replace(/[^\w-]/g, '').slice(0, 12);
@@ -35,6 +35,7 @@ const gameNo = st => (st?.round || 1);
 
 async function boot() {
   setupHeader();
+  new Image().src = CHANCE_IMG; // 最終チャンス演出の Pちゃんを先に読み込んでおく
   app.innerHTML = loadingHTML('サーバーに接続中…');
   try {
     be = await createBackend(APP_NAME);
@@ -135,6 +136,7 @@ function render() {
   paintExplain();
   syncCheer();
   paintAwards();
+  paintChance();
 }
 
 // ---------- 応援ボタン（ゲーム中・観戦している人だけ。どのチームの代表にも送れる） ----------
@@ -299,6 +301,30 @@ function paintAwards() {
   late || tClose <= 0 ? showClose() : awardTimers.push(setTimeout(showClose, tClose));
 }
 
+// ---------- 最終チャンス演出（司会者が結果発表中にボタンで出す。全員のスマホに同時に、何度でも） ----------
+let chanceSeen = null;
+let chanceStop = null;
+let chanceTimer = 0;
+function stopChance() { clearTimeout(chanceTimer); chanceStop?.(); chanceStop = null; }
+function paintChance() {
+  const st = S.state;
+  const at = Number(st?.chance?.at) || 0;
+  if (!(at && me() && st.phase === 'results')) { if (chanceSeen !== null) { stopChance(); chanceSeen = null; } return; }
+  if (chanceSeen === at) return;
+  chanceSeen = at;
+  stopChance();
+  const delay = perfAt(be, at) - performance.now();
+  if (delay < -2500) return; // あとから開いた・再読み込みした人には出さない
+  const next = L.ROUND_GAMES[st.round]; // 次のゲーム（round は 1 始まり）
+  const g = next && L.GAMES[next];
+  const opts = {
+    note: g ? `GAME ${g.num} ${g.title}` : '',
+    sub: next === 'tquiz' ? [`正解1問 ${L.tquizPtsOf(S.config) * (L.DEFAULT_MULT[st.round] || 1)}点！`, '大逆転あるぞ！'] : ['大逆転あるぞ！'],
+  };
+  const go = () => { chanceStop = playChance(opts); };
+  if (delay > 30) chanceTimer = setTimeout(go, delay); else go();
+}
+
 // ---------- 説明スライド（司会者が管理画面で出す。全員のスマホに同じページが同時に出る） ----------
 let explainShown = null;
 const myTeamPicked = () => { const t = me()?.team; const u = t && S.pick?.[t]; return !!(u && S.members?.[u]?.team === t); };
@@ -373,14 +399,14 @@ function paintNow() {
       h = !mine ? nowHTML({ tag: '待つだけ', title: '代表者はランダムで決まります', sub: '司会者が選ぶまで、そのまま待ってね', kind: 'wait' })
         : mine === uid ? nowHTML({ tag: 'あなたが代表', title: 'ランダムで、あなたが選ばれました！', sub: '回答のときは、チームで話し合った答えをタップしてね', kind: 'mine' })
           : nowHTML({ tag: '待つだけ', title: `代表はランダムで ${esc(S.members[mine].name)} さん`, sub: '問題はみんなのスマホにも出ます。チームで一緒に考えよう', kind: 'wait' });
-    } else if (!mine) h = nowHTML({ tag: 'いまやること', title: 'チームで代表者を1人決めよう', sub: '話し合って、出る人だけが「わたしが出る」を押します', kind: 'act' });
-    else if (mine === uid) h = nowHTML({ tag: 'あなたが代表', title: '司会者の発表を待とう', sub: `代表者が決まったチーム ${decided}/5。そろったら呼ばれます`, kind: 'mine' });
+    } else if (!mine) h = nowHTML({ tag: 'いまやること', title: 'チームで代表者を1人決めよう', sub: '代表者になる人が、下のボタンを押します', kind: 'act' });
+    else if (mine === uid) h = nowHTML({ tag: 'あなたが代表', title: '司会者の発表を待とう', sub: `決定 ${decided}/5チーム・そろったら発表します`, kind: 'mine' });
     else h = nowHTML({ tag: '待つだけ', title: `代表は ${esc(S.members[mine].name)} さん。あとは待つだけ`, sub: `あなたは何もしなくてOK（決定 ${decided}/5チーム）`, kind: 'wait' });
   } else if (kind === 'ready' && st) {
     if (isRep()) h = S.prog?.[uid]?.ok
       ? nowHTML({ tag: 'あなたが代表', title: '準備OK！ スタートの合図を待とう', sub: 'この画面を閉じずにそのまま持っていてください', kind: 'mine' })
       : nowHTML({ tag: 'いまやること', title: '席のままで「準備OK」を押そう', sub: 'あなたがこのゲームの代表です', kind: 'act' });
-    else h = nowHTML({ tag: '観戦', title: '今回は観戦。何もしなくてOK', sub: 'このまま画面を開いておくと試合が見られます', kind: 'wait' });
+    else h = nowHTML({ tag: '観戦', title: '今回は観戦。何もしなくてOK', sub: 'このまま画面を開いておくと、ゲームのようすが見られます', kind: 'wait' });
   } else if (kind === 'run' && !isRep() && st?.game === 'tquiz') {
     const myRep = st.reps?.[m?.team];
     const repName = myRep ? esc(S.members?.[myRep]?.name || '代表') : '';
@@ -540,11 +566,11 @@ function pickButtonsHTML(myPick, played, busy, game) {
     return '<p class="fine">このゲームの代表者は、ランダムで選ばれます。司会者が選ぶまで待ってね。</p>';
   }
   if (myPick === uid) {
-    return `<div class="pick-row"><span><b>あなたが代表です。</b>呼ばれるまで待ちましょう</span><button class="btn btn-ghost btn-sm" id="unpickBtn" ${dis}>やっぱり辞退する</button></div>`;
+    return `<div class="pick-row"><span><b>あなたが代表者です。</b>司会者の発表を待ちましょう</span><button class="btn btn-ghost btn-sm" id="unpickBtn" ${dis}>代表者をやめる</button></div>`;
   }
-  if (myPick) return `<div class="pick-row"><span>あなたは何もしなくてOK</span><button class="btn btn-ghost btn-sm" id="pickBtn" ${dis}>代わりにわたしが出る</button></div>`;
-  return `<button class="btn btn-primary btn-xl" id="pickBtn" ${dis}>わたしが出る <span class="arr">→</span></button>
-    <p class="fine">${played ? 'まだ出ていない人が優先。' : 'チームで話し合って、'}<b>出る人だけ</b>が押してください</p>`;
+  if (myPick) return `<div class="pick-row"><span>あなたは何もしなくてOK</span><button class="btn btn-ghost btn-sm" id="pickBtn" ${dis}>代わりに代表者として参加する</button></div>`;
+  return `<button class="btn btn-primary btn-xl" id="pickBtn" ${dis}><span class="pick-label"><span class="nw">「${esc(L.GAMES[game]?.title || 'このゲーム')}」に</span><span class="nw">代表者として参加する</span></span> <span class="arr">→</span></button>
+    <p class="fine">${played ? 'まだ代表者になっていない人が優先です。' : 'チームで話し合って、'}<b>代表者になる人だけ</b>が押してください</p>`;
 }
 
 function mountLobby() {
@@ -572,7 +598,7 @@ function mountLobby() {
         ${pickButtonsHTML(myPick, played, busy, gk)}
         <ul class="pick-members" aria-label="チームのメンバー">${mates.map(x => `<li class="${x.uid === myPick ? 'picked' : ''} ${x.uid === uid ? 'me' : ''}">${esc(x.name)}${S.used?.[x.uid] ? ` <small class="played">出場${Object.keys(S.used[x.uid]).length}回</small>` : ' <small class="fresh">未出場</small>'}</li>`).join('')}</ul>
         <details class="more" id="pickMore" ${pickMoreOpen ? 'open' : ''}><summary>代表者の決め方・参加メンバー（${Object.keys(S.members || {}).length}人）</summary>
-          <div class="infobox">決まるとチーム全員の画面に名前が出ます。取り消すときは本人が「やっぱり辞退する」、交代するときは新しく出る人が「代わりにわたしが出る」を押します。代表はなるべく交代して、全員が1回は出るのが目安です。</div>
+          <div class="infobox">決まるとチーム全員の画面に名前が出ます。取り消すときは本人が「代表者をやめる」、交代するときは新しく代表者になる人が「代わりに代表者として参加する」を押します。代表者はなるべく交代して、全員が1回は代表者になるのが目安です。</div>
           ${rosterHTML(S.members, { me: uid, used: S.used })}
         </details>
       </section>`;
@@ -593,7 +619,7 @@ function mountLobby() {
       return { t, top: ok ? '決定' : '相談中', sub: hasResults ? `${totals[t] || 0}pt` : '', cls: ok ? 'ok' : 'wait' };
     }), { me: team, title: `代表者 ${decided}/5 チーム決定${hasResults ? '<span>下の数字は合計点</span>' : ''}` });
     $('#pickBtn')?.addEventListener('click', async () => {
-      if (played && unusedMates.length && !confirm(`あなたは出場済みです。まだ出ていない人（${unusedMates.map(x => x.name).join('・')}）がいますが、それでも出ますか？`)) return;
+      if (played && unusedMates.length && !confirm(`あなたはもう代表者を経験しています。まだ代表者になっていない人（${unusedMates.map(x => x.name).join('・')}）がいますが、それでも参加しますか？`)) return;
       busy = true; paint();
       try { await be.set(`pick/${team}`, uid); sfx.choose(); vibrate(40); wantAwake(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
       catch (e) { toast(errMsg(e), 'error', 5000); }
@@ -665,7 +691,7 @@ function mountReady() {
           </ul>
           <button class="btn btn-primary btn-xl" id="okBtn" ${okMine || sending ? 'disabled' : ''}>${okMine ? '準備OK。スタートを待っています' : '準備OK <span class="arr">→</span>'}</button>
         </section>`
-      : `<section class="card slim spectator-note"><b>今回は観戦です。</b>何もしなくてOK。このまま画面を開いておくと、試合のようすが見られます。</section>`;
+      : `<section class="card slim spectator-note"><b>今回は観戦です。</b>何もしなくてOK。このまま画面を開いておくと、ゲームのようすが見られます。</section>`;
     $('#repsBox').innerHTML = repsStripHTML(st, u => (S.prog?.[u]?.ok ? '<span class="ok">準備OK</span>' : '<span class="muted">準備中</span>'));
     $('#okBtn')?.addEventListener('click', async () => {
       sending = true; paint();
@@ -1013,7 +1039,7 @@ function quizRep(st) {
       qctl?.destroy?.();
       curKey = q.key;
       qctl = q.key ? mountQuestion(box, q, true) : null;
-      if (!q.key) box.innerHTML = `<div class="q-wait"><span class="label">Stand by</span><p>まもなく <b>第1問</b> です。<br>司会者が出題すると、ここに問題と4つの答えが出ます。</p><p class="fine">全${q.total || L.QUIZ_DEFAULT_COUNT}問・1問${sec}秒・回答は1問につき1回だけ</p></div>`;
+      if (!q.key) box.innerHTML = `<div class="q-wait"><span class="label">Stand by</span><p>まもなく <b>第1問</b> です。<br>司会者が出題すると、ここに問題と4つの選択肢が出ます。</p><p class="fine">全${q.total || L.QUIZ_DEFAULT_COUNT}問・1問${sec}秒・回答は1問につき1回だけ</p></div>`;
     } else qctl?.update?.();
   }
   return { update: paint, destroy() { cancelIntro(); qctl?.destroy?.(); } };

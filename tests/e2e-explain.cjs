@@ -96,11 +96,11 @@ const explainText = p => p.evaluate(() => document.querySelector('#explain')?.in
   check((await explainText(P.D.p)).includes('チームで代表者を1人決めよう'), 'D: 最終ページ（代表者決め）');
   await shot(P.C.p, 'X2-ten-4__iPhoneSE'); await shot(admin, 'X2-admin-ten-4');
 
-  // 最終ページでは「閉じて代表者を決める」で自分の画面だけ閉じて、わたしが出るを押せる
+  // 最終ページでは「閉じて代表者を決める」で自分の画面だけ閉じて、「代表者として参加する」を押せる
   await P.E.p.click('#explainClose'); await sleep(300);
   check(!(await P.E.p.$('#explain')), 'E: 最終ページで自分の画面だけ閉じられる');
   await P.E.p.click('#pickBtn'); await sleep(400);
-  check(!!(await get('pick/E')), 'E: 閉じたあと「わたしが出る」を押せる');
+  check(!!(await get('pick/E')), 'E: 閉じたあと「代表者として参加する」を押せる');
   check(!!(await P.D.p.$('#explain #explainClose')), 'D: まだ決まっていないチームには閉じるボタンが出ている');
   // ほかのチームは説明画面の裏で押した扱い（DOM から直接）→ 発表で説明は自動で閉じる
   for (const t of ['A', 'B', 'C', 'D']) await P[t].p.evaluate(() => document.querySelector('#pickBtn')?.click());
