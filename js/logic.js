@@ -159,11 +159,11 @@ export const GAMES = {
 export const OVERVIEW = {
   flow: [
     '司会者の合図で <b>「参加する」を押して、チーム（A〜E）と名前を入れる</b>',
-    '待機画面で、<b>チームで相談して代表者を1人決める</b>。代表者になる人が、自分のスマホで「代表者として参加する」を押します（席はそのままでOK）。最後のチーム対抗クイズだけは、代表者がランダムで選ばれます。',
+    '待機画面で、<b>チームで相談して代表者を1人決める</b>。代表者になる人が、自分のスマホで「代表者として参加する」を押します（席はそのままでOK）。',
     '代表者のスマホはゲーム画面に、それ以外の人は <b>観戦画面</b> に自動で切り替わります。',
     '<b>結果発表</b> はみんなのスマホに同時に出ます。これを5ゲームくり返して、合計点で総合優勝を決めます。',
   ],
-  scoring: '各ゲームの順位で得点が入ります（最後のチーム対抗クイズだけは正解数で得点）。同じ記録なら同じ順位・同じ得点（次の順位は飛ばします）。フライング・記録なしは0点。',
+  scoring: '各ゲームの順位で得点が入ります。同じ記録なら同じ順位・同じ得点（次の順位は飛ばします）。フライング・記録なしは0点。',
   notes: [
     '代表者はなるべく交代して、チームの全員が1回は代表者になるのが目安です。',
     '画面を閉じても、同じスマホ・同じブラウザで開き直せば続きから参加できます。',
@@ -177,25 +177,35 @@ export const OVERVIEW = {
 export const EXPLAIN_PHASES = ['lobby', 'ready'];
 /** 受付前（参加受付の合図の前）か。このあいだは、登録前の人にも大会の説明が出て、最後に「チームの登録」のページがつく */
 export const isEntryWait = config => !!(config?.preOpen && !config?.regOpen);
+/**
+ * GAME 05（チーム対抗クイズ）は最後のサプライズ。最終チャンス演出を出すか、GAME 05 に進むまでは
+ * 参加者の画面（大会の説明・遊び方・参加画面）に名前を出さず「？？？」にする
+ */
+export const SECRET_GAME = 'tquiz';
+export const SECRET_TITLE = '？？？';
+export const SECRET_LEAD = '最後のゲームは……当日のお楽しみ！';
+export const isSecretHidden = st => !(Number(st?.round) >= ROUND_GAMES.indexOf(SECRET_GAME) + 1 || Number(st?.chance?.at) > 0);
 const plain = h => String(h).replace(/<[^>]+>/g, '');
 
 /**
  * 説明スライドの中身。key は 'opening'（大会全体）または各ゲームのキー。
  * 文字列のうち steps / list / games の各項目だけは固定文のHTML（<b>など）を含む。
  */
-export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award2 = DEFAULT_AWARD2, tquizPts = TQUIZ_PTS_DEFAULT, entry = false } = {}) {
+export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award2 = DEFAULT_AWARD2, tquizPts = TQUIZ_PTS_DEFAULT, entry = false, secret = false } = {}) {
   const m = Number(mult) || 1;
   const a2 = AWARDS[AWARD2_OPTIONS.includes(award2) ? award2 : DEFAULT_AWARD2];
   if (key === 'opening') {
     return [
       {
-        kicker: 'Surprise!', title: 'サプライズ企画！ チーム対抗ゲーム大会、はじめます', teams: true,
-        lead: '「EKZM TEAM BATTLE 2026」。5チームに分かれて、5つのゲームで対決。合計点がいちばん多いチームが総合優勝です。',
-        mc: ['お待たせしました！ ここでサプライズ企画です。「EKZM TEAM BATTLE 2026」、チーム対抗ゲーム大会を始めます！', '5チームに分かれて5つのゲームで対決して、合計点がいちばん多いチームが総合優勝です。'],
+        kicker: 'EKZM TEAM BATTLE 2026', title: 'チーム対抗ゲーム大会、はじめます！', teams: true,
+        lead: '5チームに分かれて、5つのゲームで対決。合計点がいちばん多いチームが総合優勝です。',
+        mc: ['お待たせしました！ ここからは「EKZM TEAM BATTLE 2026」、チーム対抗ゲーム大会です！', '5チームに分かれて5つのゲームで対決して、合計点がいちばん多いチームが総合優勝です。'],
       },
       {
-        kicker: 'Games', title: '今日の5つのゲーム', games: true,
-        mc: ['ゲームはこの5つ。20秒ぴったり、早押しクイズ、数字タッチ、15秒連打バトル、そして最後はラストチャンスのチーム対抗クイズです。', '最後のチーム対抗クイズは、チームで相談してOK。正解1問ごとに得点が入るので、最後まで逆転のチャンスがあります！'],
+        kicker: 'Games', title: '今日の5つのゲーム', games: secret ? 'secret' : true,
+        mc: secret
+          ? ['ゲームはこの5つ。20秒ぴったり、早押しクイズ、数字タッチ、15秒連打バトル。そして最後のゲームは……当日のお楽しみです！', '最後まで、どのチームにも逆転のチャンスがあります！']
+          : ['ゲームはこの5つ。20秒ぴったり、早押しクイズ、数字タッチ、15秒連打バトル、そして最後はラストチャンスのチーム対抗クイズです。', '最後のチーム対抗クイズは、チームで相談してOK。正解1問ごとに得点が入るので、最後まで逆転のチャンスがあります！'],
       },
       {
         kicker: 'How to play', title: '毎回、各チームから代表者を1人選出します',
@@ -209,8 +219,8 @@ export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award
       },
       {
         kicker: 'Points', title: '順位で得点が入ります', points: 1,
-        note: '最後のチーム対抗クイズは、順位ではなく正解1問ごとに得点。同じ記録なら同じ順位・同じ得点です。フライング・記録なしは0点。',
-        mc: ['得点は、1位100点、2位70点、3位50点、4位30点、5位10点。', '最後のチーム対抗クイズだけは、正解1問ごとに得点が入ります！'],
+        note: secret ? '同じ記録なら同じ順位・同じ得点です。フライング・記録なしは0点。' : '最後のチーム対抗クイズは、順位ではなく正解1問ごとに得点。同じ記録なら同じ順位・同じ得点です。フライング・記録なしは0点。',
+        mc: secret ? ['得点は、1位100点、2位70点、3位50点、4位30点、5位10点。'] : ['得点は、1位100点、2位70点、3位50点、4位30点、5位10点。', '最後のチーム対抗クイズだけは、正解1問ごとに得点が入ります！'],
       },
       {
         kicker: 'Cheer', title: '観戦中は「応援ボタン」で応援！',

@@ -98,7 +98,7 @@ function setupHeader() {
   const paint = () => { btn.innerHTML = isMuted() ? ICON.soundOff : ICON.soundOn; btn.setAttribute('aria-label', isMuted() ? '音を出す' : '消音する'); };
   paint();
   btn.addEventListener('click', () => { setMuted(!isMuted()); paint(); if (!isMuted()) sfx.choose(); });
-  $('#helpBtn')?.addEventListener('click', openHelp);
+  $('#helpBtn')?.addEventListener('click', () => openHelp({ secret: L.isSecretHidden(S.state) }));
 }
 
 function paintMe() {
@@ -342,7 +342,7 @@ function paintExplain() {
     explainShown = null;
     return;
   }
-  const slides = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(S.config), tquizPts: L.tquizPtsOf(S.config), entry: L.isEntryWait(S.config) });
+  const slides = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(S.config), tquizPts: L.tquizPtsOf(S.config), entry: L.isEntryWait(S.config), secret: L.isSecretHidden(st) });
   if (!slides.length) return;
   const page = Math.min(Math.max(Number(ex.page) || 0, 0), slides.length - 1);
   const k = `${ex.key}|${page}|${slides.length}|${st.phase}|${isRep() ? 'rep' : ''}|${S.prog?.[uid]?.ok ? 'ok' : ''}|${myTeamPicked() ? 'p' : ''}`;
@@ -479,7 +479,7 @@ function mountJoin() {
     <section class="card slim">
       <details class="more"><summary>参加のながれ・得点・注意事項を見る</summary>
         <ol class="howto">${L.OVERVIEW.flow.map(h => `<li>${h}</li>`).join('')}</ol>
-        <div class="infobox"><span class="k">得点</span>各ゲームの順位で得点が入り、${L.TOTAL_ROUNDS}ゲームの合計で総合優勝が決まります（最後のチーム対抗クイズは、正解1問ごとに${L.tquizPtsOf(S.config)}点）。${pointsHTML(1)}</div>
+        <div class="infobox"><span class="k">得点</span>各ゲームの順位で得点が入り、${L.TOTAL_ROUNDS}ゲームの合計で総合優勝が決まります。${pointsHTML(1)}</div>
         <ul class="checklist">${L.OVERVIEW.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
         <p class="fine">ルールは各ゲームの前に画面に出ます。右上の「?」でいつでも見られます。同じスマホ・同じブラウザなら、閉じても続きから参加できます。</p>
       </details>

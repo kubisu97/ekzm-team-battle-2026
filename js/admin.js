@@ -300,7 +300,7 @@ function explainCard(st) {
   if (!L.EXPLAIN_PHASES.includes(st.phase)) return '';
   const ex = st.explain;
   const g = L.GAMES[st.game];
-  const opts = { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config), tquizPts: L.tquizPtsOf(D.config), entry: L.isEntryWait(D.config) };
+  const opts = { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config), tquizPts: L.tquizPtsOf(D.config), entry: L.isEntryWait(D.config), secret: L.isSecretHidden(st) };
   if (!ex?.key) {
     const first = st.round === 1 && st.phase === 'lobby';
     const nOpen = L.explainSlides('opening', opts).length;
@@ -848,7 +848,7 @@ const ACTIONS = {
     const st = D.state;
     const ex = st?.explain;
     if (!ex?.key) return;
-    const n = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config), tquizPts: L.tquizPtsOf(D.config), entry: L.isEntryWait(D.config) }).length;
+    const n = L.explainSlides(ex.key, { mult: Number(st.mult) || 1, round: st.round || 1, phase: st.phase, award2: L.award2Of(D.config), tquizPts: L.tquizPtsOf(D.config), entry: L.isEntryWait(D.config), secret: L.isSecretHidden(st) }).length;
     const page = Math.min(Math.max((Number(ex.page) || 0) + Number(b.dataset.d || 1), 0), n - 1);
     await be.update({ 'state/explain/page': page, 'state/updatedAt': be.TS });
   },

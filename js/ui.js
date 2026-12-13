@@ -1,5 +1,5 @@
 // 参加者画面・管理画面で共通の表示部品
-import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, TOTAL_ROUNDS, TQUIZ_PTS_DEFAULT, orderRows, computeTotals, overallRanking } from './logic.js?v=13';
+import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, TOTAL_ROUNDS, TQUIZ_PTS_DEFAULT, SECRET_GAME, SECRET_TITLE, SECRET_LEAD, orderRows, computeTotals, overallRanking } from './logic.js?v=13';
 import { sfx, confetti, vibrate } from './fx.js?v=13';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -44,7 +44,9 @@ export function pointsHTML(mult = 1) {
 /** 説明スライド1枚分（参加者の全画面表示と、管理画面のプレビューで共通） */
 export function explainSlideHTML(sl) {
   if (!sl) return '';
-  const games = () => `<ol class="xs-games">${ROUND_GAMES.map((k, i) => `<li><span class="gnum">GAME ${GAMES[k].num}</span><span class="xg-t"><b>${esc(GAMES[k].title)}</b>${DEFAULT_MULT[i] > 1 ? `<em class="x2">得点${DEFAULT_MULT[i]}倍</em>` : ''}<small>${esc(GAMES[k].lead)}</small></span></li>`).join('')}</ol>`;
+  // games が 'secret' のときは、最後のゲーム（GAME 05）を「？？？」で伏せる
+  const hide = k => sl.games === 'secret' && k === SECRET_GAME;
+  const games = () => `<ol class="xs-games">${ROUND_GAMES.map((k, i) => `<li><span class="gnum">GAME ${GAMES[k].num}</span><span class="xg-t"><b>${esc(hide(k) ? SECRET_TITLE : GAMES[k].title)}</b>${DEFAULT_MULT[i] > 1 ? `<em class="x2">得点${DEFAULT_MULT[i]}倍</em>` : ''}<small>${esc(hide(k) ? SECRET_LEAD : GAMES[k].lead)}</small></span></li>`).join('')}</ol>`;
   return `<div class="xs">
     <p class="xs-kicker">${esc(sl.kicker)}</p>
     ${sl.hero ? `<p class="xs-hero">GAME <b>${esc(sl.hero)}</b></p>` : ''}
@@ -92,20 +94,22 @@ export function nowHTML({ tag = 'いま', title, sub = '', kind = '' }) {
 }
 
 /** 全体の遊び方（ヘルプ） */
-export function helpHTML() {
+export function helpHTML({ secret = false } = {}) {
   return `${head('How to play', 'EKZM TEAM BATTLE の遊び方')}
     <ol class="howto">${OVERVIEW.flow.map(h => `<li>${h}</li>`).join('')}</ol>
     <h3>得点</h3>${pointsHTML(1)}<p class="fine">${esc(OVERVIEW.scoring)}</p>
     <h3>${TOTAL_ROUNDS}つのゲーム</h3>
-    ${ROUND_GAMES.map(k => GAMES[k]).map(g => `<div class="game-mini"><p>${gameTag(g.key)}<b>${esc(g.title)}</b></p><p class="muted" style="margin:0">${esc(g.lead)}。${esc(g.judge)}</p></div>`).join('')}
+    ${ROUND_GAMES.map(k => GAMES[k]).map(g => (secret && g.key === SECRET_GAME
+      ? `<div class="game-mini"><p>${gameTag(g.key)}<b>${esc(SECRET_TITLE)}</b></p><p class="muted" style="margin:0">${esc(SECRET_LEAD)}</p></div>`
+      : `<div class="game-mini"><p>${gameTag(g.key)}<b>${esc(g.title)}</b></p><p class="muted" style="margin:0">${esc(g.lead)}。${esc(g.judge)}</p></div>`)).join('')}
     <h3>困ったときは</h3>
     <ul class="checklist">${OVERVIEW.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
 }
 
-export function openHelp() {
+export function openHelp(opts = {}) {
   const ov = document.createElement('div');
   ov.className = 'help-modal';
-  ov.innerHTML = `<div class="help-sheet" role="dialog" aria-label="遊び方"><button class="btn btn-sm close" type="button">閉じる</button>${helpHTML()}</div>`;
+  ov.innerHTML = `<div class="help-sheet" role="dialog" aria-label="遊び方"><button class="btn btn-sm close" type="button">閉じる</button>${helpHTML(opts)}</div>`;
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('.close')) ov.remove(); });
   document.body.appendChild(ov);
 }
