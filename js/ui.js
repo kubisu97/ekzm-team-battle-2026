@@ -1,6 +1,6 @@
 // 参加者画面・管理画面で共通の表示部品
-import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, TOTAL_ROUNDS, TQUIZ_PTS_DEFAULT, orderRows, computeTotals, overallRanking } from './logic.js?v=12';
-import { sfx, confetti, vibrate } from './fx.js?v=12';
+import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, TOTAL_ROUNDS, TQUIZ_PTS_DEFAULT, orderRows, computeTotals, overallRanking } from './logic.js?v=13';
+import { sfx, confetti, vibrate } from './fx.js?v=13';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -319,7 +319,7 @@ export function mountFinalReveal(host, { be, results, adjust, members = {}, me =
  * sub は1行ずつの配列（行の途中で折り返さないように）
  */
 export const CHANCE_MS = 6600;
-export const CHANCE_IMG = 'img/pchan.png?v=12'; // 会社のマスコット Pちゃん
+export const CHANCE_IMG = 'img/pchan.png?v=13'; // 会社のマスコット Pちゃん
 export function playChance({ note = '', sub = [] } = {}) {
   const lines = [].concat(sub).filter(Boolean);
   document.querySelector('.chance')?.remove();

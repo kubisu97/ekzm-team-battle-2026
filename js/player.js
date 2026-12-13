@@ -1,14 +1,14 @@
 // 参加者・観戦画面
-import { createBackend, errMsg } from './db.js?v=12';
-import * as L from './logic.js?v=12';
-import { joinTeam, submitResult, markProg, sendLive, startPresence } from './actions.js?v=12';
-import { sfx, vibrate, flash, wantAwake, isMuted, setMuted, confetti } from './fx.js?v=12';
+import { createBackend, errMsg } from './db.js?v=13';
+import * as L from './logic.js?v=13';
+import { joinTeam, submitResult, markProg, sendLive, startPresence } from './actions.js?v=13';
+import { sfx, vibrate, flash, wantAwake, isMuted, setMuted, confetti } from './fx.js?v=13';
 import {
   $, esc, tvars, teamBadge, toast, perfAt, waitUntil, countdownOverlay,
   scoreboardHTML, mountRoundReveal, mountFinalReveal, rosterHTML, teamStripHTML, rankStripHTML,
   head, gameTag, cubeSVG, ICON, howtoHTML, pointsHTML, openHelp, progressHTML, nowHTML,
   explainSlideHTML, explainName, playChance, CHANCE_IMG,
-} from './ui.js?v=12';
+} from './ui.js?v=13';
 
 const params = new URLSearchParams(location.search);
 const slotParam = (params.get('p') || '').replace(/[^\w-]/g, '').slice(0, 12);

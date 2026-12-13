@@ -1,10 +1,10 @@
 // 管理者（司会者）画面
-import { createBackend, errMsg } from './db.js?v=12';
-import * as L from './logic.js?v=12';
-import { sfx, isMuted, setMuted, wantAwake } from './fx.js?v=12';
-import { addDummies, endRehearsalUpdate, createDriver, isDummy } from './rehearsal.js?v=12';
-import { $, $$, esc, tvars, teamBadge, toast, scoreboardHTML, rosterHTML, head, gameTag, ICON, detailHTML, explainSlideHTML, explainName } from './ui.js?v=12';
-import qrcode from './vendor/qrcode.mjs?v=12';
+import { createBackend, errMsg } from './db.js?v=13';
+import * as L from './logic.js?v=13';
+import { sfx, isMuted, setMuted, wantAwake } from './fx.js?v=13';
+import { addDummies, endRehearsalUpdate, createDriver, isDummy } from './rehearsal.js?v=13';
+import { $, $$, esc, tvars, teamBadge, toast, scoreboardHTML, rosterHTML, head, gameTag, ICON, detailHTML, explainSlideHTML, explainName } from './ui.js?v=13';
+import qrcode from './vendor/qrcode.mjs?v=13';
 
 const root = $('#admin');
 let be = null;
