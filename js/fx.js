@@ -75,6 +75,7 @@ export const sfx = {
   go: () => { tone(523, 0.1, { vol: 0.2 }); tone(784, 0.1, { vol: 0.2, at: 0.08 }); tone(1046, 0.28, { vol: 0.24, at: 0.16 }); },
   stop: () => { tone(1200, 0.06, { type: 'triangle', vol: 0.3 }); tone(1800, 0.25, { type: 'sine', vol: 0.22, at: 0.05 }); },
   tap: () => tone(1400 + Math.random() * 300, 0.035, { type: 'square', vol: 0.08 }),
+  type: () => tone(1700 + Math.random() * 400, 0.025, { type: 'square', vol: 0.045 }),
   choose: () => tone(660, 0.08, { type: 'triangle', vol: 0.25 }),
   correct: () => { tone(784, 0.12, { type: 'triangle', vol: 0.3 }); tone(1175, 0.3, { type: 'triangle', vol: 0.3, at: 0.1 }); },
   wrong: () => { tone(220, 0.35, { type: 'sawtooth', vol: 0.18, slide: 0.6 }); },

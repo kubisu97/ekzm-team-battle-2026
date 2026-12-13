@@ -1,6 +1,6 @@
 // 参加者画面・管理画面で共通の表示部品
-import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, TOTAL_ROUNDS, TQUIZ_PTS_DEFAULT, SECRET_GAME, SECRET_TITLE, SECRET_LEAD, orderRows, computeTotals, overallRanking } from './logic.js?v=13';
-import { sfx, confetti, vibrate } from './fx.js?v=13';
+import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, TOTAL_ROUNDS, TQUIZ_PTS_DEFAULT, SECRET_GAME, orderRows, computeTotals, overallRanking } from './logic.js?v=14';
+import { sfx, confetti, vibrate } from './fx.js?v=14';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -41,12 +41,15 @@ export function pointsHTML(mult = 1) {
   return `<div class="points">${POINTS.map((p, i) => `<div><b>${p * m}</b><small>${i + 1}位</small></div>`).join('')}</div>`;
 }
 
+/** 参加者に見せるゲームの数。GAME 05 を伏せている間は 4（参加者の画面が render のたびに設定。管理画面は 5 のまま） */
+let shownRounds = TOTAL_ROUNDS;
+export function setShownRounds(n) { shownRounds = Number(n) || TOTAL_ROUNDS; }
+
 /** 説明スライド1枚分（参加者の全画面表示と、管理画面のプレビューで共通） */
 export function explainSlideHTML(sl) {
   if (!sl) return '';
-  // games が 'secret' のときは、最後のゲーム（GAME 05）を「？？？」で伏せる
-  const hide = k => sl.games === 'secret' && k === SECRET_GAME;
-  const games = () => `<ol class="xs-games">${ROUND_GAMES.map((k, i) => `<li><span class="gnum">GAME ${GAMES[k].num}</span><span class="xg-t"><b>${esc(hide(k) ? SECRET_TITLE : GAMES[k].title)}</b>${DEFAULT_MULT[i] > 1 ? `<em class="x2">得点${DEFAULT_MULT[i]}倍</em>` : ''}<small>${esc(hide(k) ? SECRET_LEAD : GAMES[k].lead)}</small></span></li>`).join('')}</ol>`;
+  // games が 'secret' のときは、最後のゲーム（GAME 05）を一覧に出さない
+  const games = () => `<ol class="xs-games">${ROUND_GAMES.map((k, i) => (sl.games === 'secret' && k === SECRET_GAME ? '' : `<li><span class="gnum">GAME ${GAMES[k].num}</span><span class="xg-t"><b>${esc(GAMES[k].title)}</b>${DEFAULT_MULT[i] > 1 ? `<em class="x2">得点${DEFAULT_MULT[i]}倍</em>` : ''}<small>${esc(GAMES[k].lead)}</small></span></li>`)).join('')}</ol>`;
   return `<div class="xs">
     <p class="xs-kicker">${esc(sl.kicker)}</p>
     ${sl.hero ? `<p class="xs-hero">GAME <b>${esc(sl.hero)}</b></p>` : ''}
@@ -82,7 +85,7 @@ export function howtoHTML(key, { mult = 1, role = 'all', open = false, tquizPts 
 
 /** ゲームの進み具合 */
 export function progressHTML(round, phase) {
-  return `<div class="progress" aria-label="${TOTAL_ROUNDS}ゲーム中${round}ゲーム目"><em>GAME</em>${Array.from({ length: TOTAL_ROUNDS }, (_, i) => i + 1).map(n => {
+  return `<div class="progress" aria-label="${shownRounds}ゲーム中${round}ゲーム目"><em>GAME</em>${Array.from({ length: shownRounds }, (_, i) => i + 1).map(n => {
     const cls = n < round || (n === round && (phase === 'results' || phase === 'final')) ? 'done' : n === round ? 'cur' : '';
     return `<span class="${cls}">${n}</span>`;
   }).join('')}</div>`;
@@ -98,9 +101,9 @@ export function helpHTML({ secret = false } = {}) {
   return `${head('How to play', 'EKZM TEAM BATTLE の遊び方')}
     <ol class="howto">${OVERVIEW.flow.map(h => `<li>${h}</li>`).join('')}</ol>
     <h3>得点</h3>${pointsHTML(1)}<p class="fine">${esc(OVERVIEW.scoring)}</p>
-    <h3>${TOTAL_ROUNDS}つのゲーム</h3>
+    <h3>${secret ? TOTAL_ROUNDS - 1 : TOTAL_ROUNDS}つのゲーム</h3>
     ${ROUND_GAMES.map(k => GAMES[k]).map(g => (secret && g.key === SECRET_GAME
-      ? `<div class="game-mini"><p>${gameTag(g.key)}<b>${esc(SECRET_TITLE)}</b></p><p class="muted" style="margin:0">${esc(SECRET_LEAD)}</p></div>`
+      ? ''
       : `<div class="game-mini"><p>${gameTag(g.key)}<b>${esc(g.title)}</b></p><p class="muted" style="margin:0">${esc(g.lead)}。${esc(g.judge)}</p></div>`)).join('')}
     <h3>困ったときは</h3>
     <ul class="checklist">${OVERVIEW.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
@@ -180,7 +183,7 @@ export function scoreboardHTML(results, adjust, { me = null, title = '総合ラ�
   const max = Math.max(1, ...ranking.map(r => r.pts));
   const played = Object.keys(results || {}).length;
   return `<section class="card scoreboard ${compact ? 'compact' : ''}">
-    ${head('Ranking', esc(title), `<span class="chip">${played}/${TOTAL_ROUNDS} ゲーム終了</span>`)}
+    ${head('Ranking', esc(title), `<span class="chip">${played}/${shownRounds} ゲーム終了</span>`)}
     <ol class="ranklist">${ranking.map(r => `
       <li class="rankrow ${me === r.team ? 'me' : ''}" style="${tvars(r.team)}">
         <span class="rk">${r.rank}<small>位</small></span>
@@ -201,7 +204,7 @@ export function teamStripHTML(cells, { me = null, title = '' } = {}) {
 export function rankStripHTML(results, adjust, { me = null, title = '総合順位' } = {}) {
   const ranking = overallRanking(computeTotals(results, adjust));
   const played = Object.keys(results || {}).length;
-  return teamStripHTML(ranking.map(r => ({ t: r.team, top: `${r.rank}位`, sub: `${r.pts}pt`, cls: r.rank === 1 ? 'top' : '' })), { me, title: `${title}<span>${played}/${TOTAL_ROUNDS} ゲーム終了</span>` });
+  return teamStripHTML(ranking.map(r => ({ t: r.team, top: `${r.rank}位`, sub: `${r.pts}pt`, cls: r.rank === 1 ? 'top' : '' })), { me, title: `${title}<span>${played}/${shownRounds} ゲーム終了</span>` });
 }
 
 /**
@@ -214,12 +217,13 @@ function stepReveal(host, { be, items, onEach, onDone }) {
   let shown = 0;
   let timer = 0;
   let doneTimer = 0;
+  let drumTimer = 0;
   const n = items.length;
   const paintWait = () => { if (wait) wait.hidden = shown >= n; };
   function update(step, showAt) {
     const target = Math.max(0, Math.min(n, Number(step) || 0));
     if (target < shown) {
-      clearTimeout(timer); clearTimeout(doneTimer);
+      clearTimeout(timer); clearTimeout(doneTimer); clearTimeout(drumTimer);
       items.forEach(el => el.classList.remove('shown'));
       shown = 0;
       onDone?.(false);
@@ -237,11 +241,16 @@ function stepReveal(host, { be, items, onEach, onDone }) {
       paintWait();
     };
     shown = target;
-    if (delay > 50) { sfx.drum(Math.min(2.5, delay / 1000)); timer = setTimeout(show, delay); }
+    clearTimeout(drumTimer);
+    if (delay > 50) {
+      const sec = Math.min(2.5, delay / 1000);
+      drumTimer = setTimeout(() => sfx.drum(sec), Math.max(0, delay - sec * 1000));
+      timer = setTimeout(show, delay);
+    }
     else show();
     paintWait();
   }
-  return { update, destroy() { clearTimeout(timer); clearTimeout(doneTimer); } };
+  return { update, destroy() { clearTimeout(timer); clearTimeout(doneTimer); clearTimeout(drumTimer); } };
 }
 
 /** ラウンド結果の発表（司会者が「次を発表」を押すたびに、5位から1つずつ全員のスマホに出る） */
@@ -323,7 +332,7 @@ export function mountFinalReveal(host, { be, results, adjust, members = {}, me =
  * sub は1行ずつの配列（行の途中で折り返さないように）
  */
 export const CHANCE_MS = 6600;
-export const CHANCE_IMG = 'img/pchan.png?v=13'; // 会社のマスコット Pちゃん
+export const CHANCE_IMG = 'img/pchan.png?v=14'; // 会社のマスコット Pちゃん
 export function playChance({ note = '', sub = [] } = {}) {
   const lines = [].concat(sub).filter(Boolean);
   document.querySelector('.chance')?.remove();

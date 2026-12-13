@@ -1,14 +1,14 @@
 // 参加者・観戦画面
-import { createBackend, errMsg } from './db.js?v=13';
-import * as L from './logic.js?v=13';
-import { joinTeam, submitResult, markProg, sendLive, startPresence } from './actions.js?v=13';
-import { sfx, vibrate, flash, wantAwake, isMuted, setMuted, confetti } from './fx.js?v=13';
+import { createBackend, errMsg } from './db.js?v=14';
+import * as L from './logic.js?v=14';
+import { joinTeam, submitResult, markProg, sendLive, startPresence } from './actions.js?v=14';
+import { sfx, vibrate, flash, wantAwake, isMuted, setMuted, confetti } from './fx.js?v=14';
 import {
   $, esc, tvars, teamBadge, toast, perfAt, waitUntil, countdownOverlay,
   scoreboardHTML, mountRoundReveal, mountFinalReveal, rosterHTML, teamStripHTML, rankStripHTML,
   head, gameTag, cubeSVG, ICON, howtoHTML, pointsHTML, openHelp, progressHTML, nowHTML,
-  explainSlideHTML, explainName, playChance, CHANCE_IMG,
-} from './ui.js?v=13';
+  explainSlideHTML, explainName, playChance, CHANCE_IMG, setShownRounds,
+} from './ui.js?v=14';
 
 const params = new URLSearchParams(location.search);
 const slotParam = (params.get('p') || '').replace(/[^\w-]/g, '').slice(0, 12);
@@ -128,6 +128,7 @@ function computeKey() {
 }
 
 function render() {
+  setShownRounds(L.visibleRoundsOf(S.state)); // GAME 05 を伏せている間は「4ゲーム」に見せる
   paintMe();
   const key = computeKey();
   if (key !== view.key) mount(key);
@@ -465,7 +466,7 @@ function mountJoin() {
       ${cubeSVG(110)}
       <div class="eyebrow">2026.12.18 Year-end party</div>
       <h2 class="title-xl">チーム対抗<br>ゲーム大会</h2>
-      <p class="muted">5チームに分かれて、${L.TOTAL_ROUNDS}つのゲームで対決します。</p>
+      <p class="muted">5チームに分かれて、${L.visibleRoundsOf(S.state)}つのゲームで対決します。</p>
       <div id="joinGate"></div>
       <div id="joinForm" hidden>
         <div class="field-step" id="stepTeam"><i>1</i><span class="nw">自分のチームをタップ</span><small>テーブルの立て札のチーム</small></div>
@@ -479,7 +480,7 @@ function mountJoin() {
     <section class="card slim">
       <details class="more"><summary>参加のながれ・得点・注意事項を見る</summary>
         <ol class="howto">${L.OVERVIEW.flow.map(h => `<li>${h}</li>`).join('')}</ol>
-        <div class="infobox"><span class="k">得点</span>各ゲームの順位で得点が入り、${L.TOTAL_ROUNDS}ゲームの合計で総合優勝が決まります。${pointsHTML(1)}</div>
+        <div class="infobox"><span class="k">得点</span>各ゲームの順位で得点が入り、全ゲームの合計で総合優勝が決まります。${pointsHTML(1)}</div>
         <ul class="checklist">${L.OVERVIEW.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
         <p class="fine">ルールは各ゲームの前に画面に出ます。右上の「?」でいつでも見られます。同じスマホ・同じブラウザなら、閉じても続きから参加できます。</p>
       </details>
@@ -649,7 +650,7 @@ function repsListHTML(st, statusFn) {
 function gameIntroHTML(st, role = 'all') {
   const g = L.GAMES[st.game];
   return `<section class="card next-card game-intro">
-    <div class="next-top"><span class="label">Game ${gameNo(st)} / ${L.TOTAL_ROUNDS}</span>${progressHTML(st.round, st.phase)}</div>
+    <div class="next-top"><span class="label">Game ${gameNo(st)} / ${L.visibleRoundsOf(st)}</span>${progressHTML(st.round, st.phase)}</div>
     <h2 class="title-md">${gameTag(st.game)}${esc(g.title)}${Number(st.mult) > 1 ? `<span class="x2">得点${st.mult}倍</span>` : ''}</h2>
     <p class="muted lead1">${esc(g.lead)}</p>
     ${role === 'rep' ? '' : quizRuleHTML(st.game, false)}
@@ -1097,11 +1098,27 @@ function mountQuestion(box, q, asRep) {
     raf = requestAnimationFrame(loop);
     update();
   };
+  // 出題：カウントダウンはなし。問題文をタイピング風に流して、流し終わった時刻（q.at）に選択肢を出す
   const perfQ = perfAt(be, q.at);
-  let cancelCd = null;
-  if (perfQ > performance.now() + 300) {
-    cancelCd = countdownOverlay(box.closest('.game') || app, perfQ, { label: `第${i + 1}問`, onGo: now => { sfx.go(); showQ(now); } });
-  } else showQ(performance.now());
+  const typeMs = L.quizTypeMs(q.q?.text);
+  const chars = [...String(q.q?.text || '')];
+  let typeRaf = 0, typeTimer = 0, shownQ = false;
+  const openQ = now => { if (shownQ) return; shownQ = true; cancelAnimationFrame(typeRaf); clearTimeout(typeTimer); textEl.classList.remove('typing'); sfx.go(); showQ(now); };
+  if (perfQ > performance.now() + 50) {
+    const from = perfQ - typeMs;
+    let lastN = -1;
+    textEl.classList.add('typing');
+    textEl.textContent = '';
+    const tick = () => {
+      const now = performance.now();
+      if (now >= perfQ) { openQ(now); return; }
+      const n = Math.max(0, Math.min(chars.length, Math.floor((chars.length * (now - from)) / typeMs)));
+      if (n !== lastN) { textEl.textContent = chars.slice(0, n).join(''); if (n > lastN && n > 0 && n % 2 === 0) sfx.type(); lastN = n; }
+      typeRaf = requestAnimationFrame(tick);
+    };
+    typeRaf = requestAnimationFrame(tick);
+    typeTimer = setTimeout(() => openQ(performance.now()), Math.max(0, perfQ - performance.now()) + 30); // 画面が裏にあって描画が止まっても選択肢は出す
+  } else { shownQ = true; showQ(performance.now()); }
 
   function markChosen() {
     choicesEl.querySelectorAll('.q-choice').forEach(b => { b.disabled = true; if (Number(b.dataset.k) === Number(myChoice)) b.classList.add('chosen'); });
@@ -1158,7 +1175,7 @@ function mountQuestion(box, q, asRep) {
       if (resEl && qq.res) { resEl.innerHTML = quizResultHTML(qq); resEl.hidden = false; }
     }
   }
-  return { update, destroy() { cancelCd?.(); cancelAnimationFrame(raf); clearTimeout(limitTimer); } };
+  return { update, destroy() { cancelAnimationFrame(typeRaf); clearTimeout(typeTimer); cancelAnimationFrame(raf); clearTimeout(limitTimer); } };
 }
 
 // ---------- 観戦 ----------
@@ -1166,7 +1183,7 @@ function mountSpectator() {
   const st = S.state;
   const g = L.GAMES[st.game];
   app.innerHTML = `<section class="card slim spec-head">
-      <div class="spec-line"><span class="label">Live ${gameNo(st)}/${L.TOTAL_ROUNDS}</span><b>${gameTag(st.game)}${esc(g.title)}</b>${Number(st.mult) > 1 ? `<span class="x2">得点${st.mult}倍</span>` : ''}</div>
+      <div class="spec-line"><span class="label">Live ${gameNo(st)}/${L.visibleRoundsOf(st)}</span><b>${gameTag(st.game)}${esc(g.title)}</b>${Number(st.mult) > 1 ? `<span class="x2">得点${st.mult}倍</span>` : ''}</div>
     </section>
     <section class="game spec spec-${st.game}" id="specStage"></section>
     ${st.game === 'ten' || st.game === 'iai' ? '<section class="card slim" id="specReps"></section>' : ''}`;

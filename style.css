@@ -861,6 +861,9 @@ details.more > summary { font-size: 13px; padding: 2px 0; }
 .hero-join .eyebrow { margin: 0; }
 /* 1画面化（3回目の詰め） */
 .now .txt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-text.typing::after { content: '▌'; margin-left: 1px; color: var(--red); animation: blink .5s steps(1) infinite; }
+.q-choices .q-choice { animation: xin .22s ease-out both; }
+.qb-group { font-size: 15px; margin: 18px 0 6px; }
 .pick-label { min-width: 0; text-align: center; line-height: 1.4; }
 .pick-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 13px; }
 .reveal-wait { margin: 0 0 10px; text-align: center; font-weight: 800; color: var(--ink-60); }

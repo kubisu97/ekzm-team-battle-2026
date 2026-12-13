@@ -35,6 +35,10 @@ export const QUIZ_LIMIT = 15000;     // 早押しクイズ：1 問の制限時�
 export const TQUIZ_LIMIT = 30000;    // チーム対抗クイズ：相談するので 1 問 30 秒
 export const quizLimitOf = g => (g === 'tquiz' ? TQUIZ_LIMIT : QUIZ_LIMIT);
 export const QUIZ_DEFAULT_COUNT = 5;
+/** ゲームごとの出題数の初期値（チーム対抗クイズは6問） */
+export const quizCountOf = g => (g === 'tquiz' ? 6 : QUIZ_DEFAULT_COUNT);
+/** 出題のとき、問題文をタイピング風に流す時間（文字数に比例・0.8〜3秒）。選択肢はそのあとに出る */
+export const quizTypeMs = text => Math.max(800, Math.min(3000, [...String(text || '')].length * 55));
 export const QUIZ_MAX_COUNT = 10;
 // チーム対抗クイズは順位ではなく「正解 1 問ごとに固定点」。点数は管理画面の「QR・設定」で変えられる
 export const TQUIZ_PTS_DEFAULT = 30;
@@ -161,7 +165,7 @@ export const OVERVIEW = {
     '司会者の合図で <b>「参加する」を押して、チーム（A〜E）と名前を入れる</b>',
     '待機画面で、<b>チームで相談して代表者を1人決める</b>。代表者になる人が、自分のスマホで「代表者として参加する」を押します（席はそのままでOK）。',
     '代表者のスマホはゲーム画面に、それ以外の人は <b>観戦画面</b> に自動で切り替わります。',
-    '<b>結果発表</b> はみんなのスマホに同時に出ます。これを5ゲームくり返して、合計点で総合優勝を決めます。',
+    '<b>結果発表</b> はみんなのスマホに同時に出ます。これをくり返して、合計点で総合優勝を決めます。',
   ],
   scoring: '各ゲームの順位で得点が入ります。同じ記録なら同じ順位・同じ得点（次の順位は飛ばします）。フライング・記録なしは0点。',
   notes: [
@@ -179,11 +183,11 @@ export const EXPLAIN_PHASES = ['lobby', 'ready'];
 export const isEntryWait = config => !!(config?.preOpen && !config?.regOpen);
 /**
  * GAME 05（チーム対抗クイズ）は最後のサプライズ。最終チャンス演出を出すか、GAME 05 に進むまでは
- * 参加者の画面（大会の説明・遊び方・参加画面）に名前を出さず「？？？」にする
+ * 参加者の画面（大会の説明・遊び方・参加画面・進み具合）には出さない。5つ目のゲームがあることも匂わせず「4つのゲーム」に見せる
  */
 export const SECRET_GAME = 'tquiz';
-export const SECRET_TITLE = '？？？';
-export const SECRET_LEAD = '最後のゲームは……当日のお楽しみ！';
+/** 参加者に見せるゲームの数（伏せている間は4） */
+export const visibleRoundsOf = st => (isSecretHidden(st) ? TOTAL_ROUNDS - 1 : TOTAL_ROUNDS);
 export const isSecretHidden = st => !(Number(st?.round) >= ROUND_GAMES.indexOf(SECRET_GAME) + 1 || Number(st?.chance?.at) > 0);
 const plain = h => String(h).replace(/<[^>]+>/g, '');
 
@@ -198,13 +202,13 @@ export function explainSlides(key, { mult = 1, round = 1, phase = 'lobby', award
     return [
       {
         kicker: 'EKZM TEAM BATTLE 2026', title: 'チーム対抗ゲーム大会、はじめます！', teams: true,
-        lead: '5チームに分かれて、5つのゲームで対決。合計点がいちばん多いチームが総合優勝です。',
-        mc: ['お待たせしました！ ここからは「EKZM TEAM BATTLE 2026」、チーム対抗ゲーム大会です！', '5チームに分かれて5つのゲームで対決して、合計点がいちばん多いチームが総合優勝です。'],
+        lead: `5チームに分かれて、${secret ? TOTAL_ROUNDS - 1 : TOTAL_ROUNDS}つのゲームで対決。合計点がいちばん多いチームが総合優勝です。`,
+        mc: ['お待たせしました！ ここからは「EKZM TEAM BATTLE 2026」、チーム対抗ゲーム大会です！', `5チームに分かれて${secret ? TOTAL_ROUNDS - 1 : TOTAL_ROUNDS}つのゲームで対決して、合計点がいちばん多いチームが総合優勝です。`],
       },
       {
-        kicker: 'Games', title: '今日の5つのゲーム', games: secret ? 'secret' : true,
+        kicker: 'Games', title: `今日の${secret ? TOTAL_ROUNDS - 1 : TOTAL_ROUNDS}つのゲーム`, games: secret ? 'secret' : true,
         mc: secret
-          ? ['ゲームはこの5つ。20秒ぴったり、早押しクイズ、数字タッチ、15秒連打バトル。そして最後のゲームは……当日のお楽しみです！', '最後まで、どのチームにも逆転のチャンスがあります！']
+          ? ['ゲームはこの4つ。20秒ぴったり、早押しクイズ、数字タッチ、15秒連打バトルです！', '1位は100点。最後まで、どのチームにも逆転のチャンスがあります！']
           : ['ゲームはこの5つ。20秒ぴったり、早押しクイズ、数字タッチ、15秒連打バトル、そして最後はラストチャンスのチーム対抗クイズです。', '最後のチーム対抗クイズは、チームで相談してOK。正解1問ごとに得点が入るので、最後まで逆転のチャンスがあります！'],
       },
       {

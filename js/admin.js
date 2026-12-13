@@ -1,10 +1,10 @@
 // 管理者（司会者）画面
-import { createBackend, errMsg } from './db.js?v=13';
-import * as L from './logic.js?v=13';
-import { sfx, isMuted, setMuted, wantAwake } from './fx.js?v=13';
-import { addDummies, endRehearsalUpdate, createDriver, isDummy } from './rehearsal.js?v=13';
-import { $, $$, esc, tvars, teamBadge, toast, scoreboardHTML, rosterHTML, head, gameTag, ICON, detailHTML, explainSlideHTML, explainName } from './ui.js?v=13';
-import qrcode from './vendor/qrcode.mjs?v=13';
+import { createBackend, errMsg } from './db.js?v=14';
+import * as L from './logic.js?v=14';
+import { sfx, isMuted, setMuted, wantAwake } from './fx.js?v=14';
+import { addDummies, endRehearsalUpdate, createDriver, isDummy } from './rehearsal.js?v=14';
+import { $, $$, esc, tvars, teamBadge, toast, scoreboardHTML, rosterHTML, head, gameTag, ICON, detailHTML, explainSlideHTML, explainName, CHANCE_MS } from './ui.js?v=14';
+import qrcode from './vendor/qrcode.mjs?v=14';
 
 const root = $('#admin');
 let be = null;
@@ -26,7 +26,7 @@ let dirtyWhileFocused = false;
 const PLAYER_URL = new URL('./', location.href).href.split('?')[0].replace(/admin\.html$/, '');
 const ADMIN_URL = new URL('admin.html', PLAYER_URL).href;
 
-// 忘年会クイズ（Web制作5問＋エクザム関連5問）
+// 忘年会クイズ（Web制作5問＋エクザム関連6問）
 // Web制作の正解・解説は公式情報で確認済み（出典は README に記載）。エクザム関連は社内の問題のため解説なし。
 // game：Web制作は GAME 02「早押しクイズ」、エクザム関連は GAME 05「チーム対抗クイズ」で出題する
 const WEB_QUIZ = [
@@ -47,14 +47,18 @@ const WEB_QUIZ = [
   { text: '日下部さんの席の左の人の、後ろの人の、左の人の、右の人の、向かいの人の、左の人は誰？', choices: ['小筆さん', '栗栖さん', '松清さん', '池田さん'], answer: 0, note: '', game: 'tquiz' },
   { text: '2Fモニター裏の部屋にある小さなキャビネットにはある人物の写真が貼られています。誰でしょうか。', choices: ['浜崎あゆみ', 'えびちゃん', '森さん', 'タッキー'], answer: 1, note: '', game: 'tquiz' },
   { text: '1Fの応接室は昔は何として利用されていた？', choices: ['喫茶店', 'お弁当屋さん', '不動産事務所', '印刷工房'], answer: 0, note: '', game: 'tquiz' },
+  { text: 'エクザムの公式サイト「トップメッセージ」で、木下社長が着用しているジャケットは何色でしょうか？', choices: ['ネイビー', 'ホワイト', 'ブラック', 'グレー'], answer: 2, note: '', game: 'tquiz' },
 ];
 
 /** 問題をどのゲームで出すか（'quiz'|'tquiz'|null=どちらでも）。古い登録データは問題文で判定する */
 const quizGameOf = q => (L.isQuizGame(q?.game) ? q.game : (WEB_QUIZ.find(x => x.text === q?.text)?.game || null));
 const QUIZ_FOR_LABEL = { quiz: 'GAME 02 早押し', tquiz: 'GAME 05 チーム対抗' };
+/** 問題の並び順（「クイズ」タブの ↑↓ で決めた order。無いものは登録順） */
+const quizOrderOf = q => (Number.isFinite(Number(q?.order)) && q?.order !== null && q?.order !== '' ? Number(q.order) : 1e9);
+const bankSorted = () => Object.entries(D.quizBank || {}).sort(([a, x], [b, y]) => quizOrderOf(x) - quizOrderOf(y) || a.localeCompare(b));
 /** そのゲームのおすすめの問題（そのゲーム用の未使用 → どちらでもの未使用 → そのゲーム用の使用済み の順、登録順） */
 function recommendQuiz(game, count) {
-  const all = Object.entries(D.quizBank || {}).sort(([a], [b]) => a.localeCompare(b));
+  const all = bankSorted();
   const mine = all.filter(([, q]) => quizGameOf(q) === game);
   const free = all.filter(([, q]) => !quizGameOf(q));
   const order = [...mine.filter(([, q]) => !q.used), ...free.filter(([, q]) => !q.used), ...mine.filter(([, q]) => q.used), ...free.filter(([, q]) => q.used)];
@@ -357,10 +361,11 @@ function validPick(t) {
 function lobbyPanel(st) {
   const g = st.game || L.ROUND_GAMES[st.round - 1];
   const mult = Number(st.mult) || 1;
-  const bank = Object.entries(D.quizBank || {}).sort(([a], [b]) => a.localeCompare(b));
+  const bank = bankSorted();
   // クイズのゲームに来たら、そのゲーム用の問題を自動で選んでおく（司会者は確認するだけ）
   if (L.isQuizGame(g) && draft.autoFor !== st.round + ':' + g && bank.length) {
     draft.autoFor = st.round + ':' + g;
+    draft.quizCount = L.quizCountOf(g);
     draft.quizPick = recommendQuiz(g, draft.quizCount);
   }
   const pickedOk = !L.isQuizGame(g) || draft.quizPick.filter(id => D.quizBank?.[id]).length === Number(draft.quizCount);
@@ -385,7 +390,7 @@ function lobbyPanel(st) {
       <div class="card-head"><h3>出題する問題</h3>
         <span class="row"><select class="input input-sm" id="qCount">${Array.from({ length: L.QUIZ_MAX_COUNT }, (_, i) => `<option ${Number(draft.quizCount) === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>問
         <button class="btn btn-sm" data-act="autoQuiz">おすすめに戻す</button></span></div>
-      <p class="fine">このゲーム用（${g === 'tquiz' ? 'エクザム関連' : 'Web制作'}）の未使用の問題を、登録順に自動で選んであります。番号の順に出題します。</p>
+      <p class="fine">このゲーム用（${g === 'tquiz' ? 'エクザム関連' : 'Web制作'}）の未使用の問題を、「クイズ」タブの並び順で自動で選んであります。番号の順に出題します。並び順を変えたら「おすすめに戻す」で選び直せます。</p>
       ${bankMine.length ? `<ol class="qpick">${bankMine.map(qpRow).join('')}</ol>` : '<p class="note warn">このゲーム用の問題がありません。「クイズ」タブで問題を登録してください。</p>'}
       ${bankOther.length ? `<details class="more"><summary>ほかのゲーム用の問題（${bankOther.length}問）</summary><ol class="qpick">${bankOther.map(qpRow).join('')}</ol></details>` : ''}
       <p class="muted">選択中：${draft.quizPick.filter(id => D.quizBank?.[id]).length} / ${draft.quizCount}問</p>` : ''}
@@ -571,6 +576,8 @@ function judgingPanel(st) {
 }
 
 const plainText = h => String(h ?? '').replace(/<[^>]+>/g, '');
+/** 次が GAME 05（チーム対抗クイズ）の結果発表では、下から3つ目（ふつうは3位）を出すときに最終チャンス演出を割り込ませる。その発表の順番（0始まり）。なければ -1 */
+const chanceStepOf = (st, n) => (st.phase === 'results' && L.ROUND_GAMES[st.round] === L.SECRET_GAME && n >= 3 ? n - 3 : -1);
 /**
  * 司会者のペースで1つずつ発表する操作（ゲーム結果・総合結果で共通）。
  * seq は発表する順（下位から）。ボタンを押すたびに、全員のスマホに次の1つが出る（1位の前はドラムロールが長め）。
@@ -581,13 +588,15 @@ function revealCtl(st, seq, { label, line, item }) {
   const done = step >= n;
   const next = seq[step];
   const isLast = step === n - 1;
+  const withChance = step === chanceStepOf(st, n);
   return `<div class="rv-ctl">
     <ol class="rv-admin">${seq.map((x, i) => `<li class="${i < step ? 'done' : i === step ? 'next' : ''}" style="${tvars(x.team)}">
       <span class="rk">${esc(label(x))}</span>${teamBadge(x.team)}<span class="who">${item(x)}</span>
       <small class="${i < step ? 'ok' : i === step ? 'warn' : 'muted'}">${i < step ? '発表済み' : i === step ? 'つぎ' : 'まだ'}</small></li>`).join('')}</ol>
     ${step === 0 ? mcHTML(['それでは、下の順位から発表していきます！'], 'ボタンを押すと、全員のスマホでドラムロールが鳴って順位が出ます。')
       : mcHTML(line(seq[step - 1], step === n), step === n ? 'いま1位を発表しました（スマホでは長めのドラムロールのあとに出ます）。' : 'いま発表した順位です。スマホではドラムロールのあとに出ます。')}
-    ${done ? '' : `<button class="btn btn-gold btn-xl" data-act="revealNext">${isLast ? `${esc(label(next))}を発表！` : `${esc(label(next))}を発表`} <span class="arr">→</span></button>
+    ${withChance ? mcHTML([`${esc(label(next))}は……`], 'このボタンを押すと、全員のスマホに「最終チャンス！！！」演出（約6秒）が入ってから、この順位が出ます。演出のあいだに「おっと……！？」などで盛り上げてください。') : ''}
+    ${done ? '' : `<button class="btn ${withChance ? 'btn-chance' : 'btn-gold'} btn-xl" data-act="revealNext">${isLast ? `${esc(label(next))}を発表！` : withChance ? `${esc(label(next))}を発表（最終チャンス演出つき）` : `${esc(label(next))}を発表`} <span class="arr">→</span></button>
       <button class="btn btn-ghost btn-sm" data-act="revealAll">残りをまとめて出す</button>`}
   </div>`;
 }
@@ -607,7 +616,7 @@ function resultsPanel(st) {
     }) : '<p>結果データがありません</p>'}
     ${r && done ? mcHTML([`おめでとうございます！ 第${st.round}ゲームの1位は${L.orderRows(r.rows).filter(x => x.rank === 1).map(x => `${x.team}チーム ${x.name}さん`).join('、')}でした！`, (() => { const top = L.overallRanking(L.computeTotals(D.results, D.adjust)).filter(x => x.rank === 1).map(x => x.team + 'チーム').join('・'); return `ここまでの総合1位は ${top} です。スマホに総合順位も出ています。`; })(), last ? 'それでは、いよいよ総合結果の発表です！' : '続いて、次のゲームにいきましょう！'], last ? '次は総合結果発表です。' : '次のゲームへ進むと、全員のスマホに次のゲームの説明が出ます。説明が終わったら代表者決めです。') : ''}
     ${L.ROUND_GAMES[st.round] === 'tquiz' ? `<div class="chance-ctl"><button class="btn btn-chance btn-xl" data-act="chance">「最終チャンス！！！」演出を出す</button>
-      <p class="fine">押すと全員のスマホに約6秒、パチンコ風の「最終チャンス！！！」が出ます（GAME 05・正解1問 ${L.tquizPtsOf(D.config)}点の案内つき）。発表の途中でも、何度でも出せます。</p></div>` : ''}
+      <p class="fine">3位を発表するときに自動で入ります。もう一度出したいときはこのボタンで（約6秒・GAME 05・正解1問 ${L.tquizPtsOf(D.config)}点の案内つき・何度でも）。</p></div>` : ''}
     <button class="btn ${done ? 'btn-primary' : 'btn-ghost'} btn-xl" data-act="${last ? 'final' : 'next'}">${last ? '総合結果発表へ' : `次のゲームへ（GAME ${st.round + 1}）`} <span class="arr">→</span></button>
     <div class="row gap"><button class="btn btn-ghost" data-act="replay">発表を最初からやり直す</button><button class="btn btn-ghost" data-tab="score">得点を修正する</button></div>
   </section>
@@ -650,7 +659,7 @@ function tquizPtsCard() {
   return `<section class="card">
     ${head('Team Quiz', 'チーム対抗クイズ（GAME 05）の得点')}
     <label class="lbl">正解1問あたりの得点<select class="input tqPtsSel">${L.TQUIZ_PTS_OPTIONS.map(n => `<option value="${n}" ${n === cur ? 'selected' : ''}>${n}点</option>`).join('')}</select></label>
-    <p class="fine">順位ではなく「正解数 × この点数」で得点が入ります（5問全問正解なら ${cur * 5}点）。参考：ほかのゲームの1位は${L.POINTS[0]}点。説明スライドにもこの点数が出ます。</p>
+    <p class="fine">順位ではなく「正解数 × この点数」で得点が入ります（${L.quizCountOf('tquiz')}問全問正解なら ${cur * L.quizCountOf('tquiz')}点）。参考：ほかのゲームの1位は${L.POINTS[0]}点。説明スライドにもこの点数が出ます。</p>
   </section>`;
 }
 
@@ -734,14 +743,27 @@ function quizTab() {
     ${head('Quiz', `問題一覧（${bank.length}問）`, '<button class="btn btn-sm btn-primary" data-act="newQuiz">＋ 問題を追加</button>')}
     <p class="fine">問題と正解は管理者だけが読めるよう保護されています。出題時は問題文と選択肢だけが参加者に送られます。</p>
     ${ed ? quizEditor(ed) : ''}
-    ${bank.length ? `<ol class="qbank">${bank.sort(([a], [b]) => a.localeCompare(b)).map(([id, q]) => `<li><div>${quizGameOf(q) ? `<small class="chip">${QUIZ_FOR_LABEL[quizGameOf(q)]}</small> ` : ''}<b>${esc(q.text)}</b> ${q.used ? '<small class="played">使用済</small>' : ''}</div>
+    ${bank.length ? `<p class="fine">ゲームごとに、上から順に出題します。「↑」「↓」で順番を入れ替えられます。</p>${quizGroups().map(([label, items]) => items.length ? `<h3 class="qb-group">${esc(label)}（${items.length}問）</h3><ol class="qbank">${items.map(([id, q], n) => `<li><div><b>${esc(q.text)}</b> ${q.used ? '<small class="played">使用済</small>' : ''}</div>
       <div class="qb-ch">${L.arr(q.choices).map((c, k) => `<span class="${Number(q.answer) === k ? 'ans' : ''}">${'ABCD'[k]}. ${esc(c)}</span>`).join('')}</div>
       ${q.note ? `<p class="qb-note">解説：${esc(q.note)}</p>` : ''}
-      <div class="row gap"><button class="btn btn-xs" data-act="editQuiz" data-id="${id}">編集</button>${q.used ? `<button class="btn btn-xs" data-act="unuseQuiz" data-id="${id}">使用済を解除</button>` : ''}<button class="btn btn-xs btn-danger-ghost" data-act="delQuiz" data-id="${id}">削除</button></div></li>`).join('')}</ol>`
+      <div class="row gap"><button class="btn btn-xs" data-act="moveQuiz" data-id="${id}" data-d="-1" ${n === 0 ? 'disabled' : ''} aria-label="上へ">↑</button><button class="btn btn-xs" data-act="moveQuiz" data-id="${id}" data-d="1" ${n === items.length - 1 ? 'disabled' : ''} aria-label="下へ">↓</button><button class="btn btn-xs" data-act="editQuiz" data-id="${id}">編集</button>${q.used ? `<button class="btn btn-xs" data-act="unuseQuiz" data-id="${id}">使用済を解除</button>` : ''}<button class="btn btn-xs btn-danger-ghost" data-act="delQuiz" data-id="${id}">削除</button></div></li>`).join('')}</ol>` : '').join('')}`
     : '<p class="muted">まだ問題がありません。</p>'}
+    ${missingQuiz().length && bank.length ? `<button class="btn btn-primary" data-act="addMissingQuiz">忘年会クイズの新しい問題（${missingQuiz().length}問）を追加する</button><p class="fine">今ある問題・並び順・使用済はそのまま残して、まだ登録していない問題だけを最後に足します。</p>` : ''}
     <button class="btn ${bank.length ? 'btn-ghost' : 'btn-primary'}" data-act="sampleQuiz">${bank.length ? `忘年会クイズ（${WEB_QUIZ.length}問）に入れ替える` : `忘年会クイズ（${WEB_QUIZ.length}問）を登録する`}</button>
-    <p class="fine">Web制作5問（GAME 02 早押しクイズ用・解説つき）と、エクザム関連5問（GAME 05 チーム対抗クイズ用）の${WEB_QUIZ.length}問です。入れ替えると、今ある問題はすべて削除されます。</p>
+    <p class="fine">Web制作5問（GAME 02 早押しクイズ用・解説つき）と、エクザム関連6問（GAME 05 チーム対抗クイズ用）の${WEB_QUIZ.length}問です。入れ替えると、今ある問題はすべて削除されます。</p>
   </section>`;
+}
+
+/** 忘年会クイズのうち、まだ登録されていない問題（問題文で照合） */
+function missingQuiz() {
+  const have = new Set(Object.values(D.quizBank || {}).map(q => q?.text));
+  return WEB_QUIZ.map((q, i) => [i, q]).filter(([, q]) => !have.has(q.text));
+}
+
+/** 「クイズ」タブの並び：ゲームごと（GAME 02 用・GAME 05 用・どちらでも）に、出題する順 */
+function quizGroups() {
+  const all = bankSorted();
+  return [['GAME 02 早押しクイズ用', all.filter(([, q]) => quizGameOf(q) === 'quiz')], ['GAME 05 チーム対抗クイズ用', all.filter(([, q]) => quizGameOf(q) === 'tquiz')], ['どちらのゲームでも', all.filter(([, q]) => !quizGameOf(q))]];
 }
 
 function quizEditor(q) {
@@ -938,7 +960,7 @@ const ACTIONS = {
     if (!src) throw new Error('問題データが見つかりません');
     const wait = Math.max(0, Number(st.startAt) - be.serverNow());
     await be.update({
-      'state/quiz': { total: q.total, idx: i, key: 'q' + i, open: true, at: be.serverNow() + wait + 2600, q: { text: src.text, choices: L.arr(src.choices) }, reveal: null },
+      'state/quiz': { total: q.total, idx: i, key: 'q' + i, open: true, at: be.serverNow() + wait + 500 + L.quizTypeMs(src.text), q: { text: src.text, choices: L.arr(src.choices) }, reveal: null },
       'state/updatedAt': be.TS,
     });
   },
@@ -1019,6 +1041,12 @@ const ACTIONS = {
     const cur = Math.min(n, Number(st.revealStep ?? n));
     if (cur >= n) return;
     const step = cur + 1;
+    if (cur === chanceStepOf(st, n)) {
+      // 最終チャンス演出 → 終わったら短いドラムロールでこの順位を出す
+      const at = be.serverNow() + 700;
+      await be.update({ 'state/chance': { at }, 'state/revealStep': step, 'state/revealShowAt': at + CHANCE_MS + 1500, 'state/updatedAt': be.TS });
+      return;
+    }
     await be.update({ 'state/revealStep': step, 'state/revealShowAt': be.serverNow() + (step === n ? 2600 : 1300), 'state/updatedAt': be.TS });
   },
   /** 最終チャンス演出を全員のスマホに出す（少し先の時刻を合図にして、全員ほぼ同時に始まるようにする） */
@@ -1124,11 +1152,39 @@ const ACTIONS = {
     await be.remove(`quizBank/${b.dataset.id}`);
   },
   async unuseQuiz(b) { await be.set(`quizBank/${b.dataset.id}/used`, false); },
+  /** 同じゲーム用の中で、1つ上／下と入れ替える（全問の order を振り直す） */
+  async moveQuiz(b) {
+    const id = b.dataset.id, d = Number(b.dataset.d) || 0;
+    const groups = quizGroups().map(([, items]) => items.map(([k]) => k));
+    const g = groups.find(ids => ids.includes(id));
+    const i = g.indexOf(id), j = i + d;
+    if (j < 0 || j >= g.length) return;
+    [g[i], g[j]] = [g[j], g[i]];
+    const up = {};
+    groups.flat().forEach((k, n) => { up[`quizBank/${k}/order`] = (n + 1) * 10; });
+    await be.update(up);
+    draft.autoFor = null; // 次のクイズの待機画面で、新しい順番で選び直す
+  },
+  async addMissingQuiz() {
+    const miss = missingQuiz();
+    if (!miss.length) return;
+    const up = {};
+    const all = bankSorted();
+    all.forEach(([k], n) => { up[`quizBank/${k}/order`] = (n + 1) * 10; }); // 今の並びを番号で固定してから、最後に足す
+    miss.forEach(([i, q], m) => {
+      let id = 'w' + String(i + 1).padStart(2, '0');
+      if (D.quizBank?.[id]) id += Date.now().toString(36);
+      up[`quizBank/${id}`] = { ...q, used: false, order: (all.length + m + 1) * 10 };
+    });
+    await be.update(up);
+    draft.autoFor = null;
+    toast(`新しい問題を${miss.length}問追加しました`, 'ok');
+  },
   async sampleQuiz() {
     const n = Object.keys(D.quizBank || {}).length;
     if (n && !confirm(`今ある問題${n}問を削除して、忘年会クイズ${WEB_QUIZ.length}問に入れ替えます。よろしいですか？`)) return;
     const bank = {};
-    WEB_QUIZ.forEach((q, i) => { bank['w' + String(i + 1).padStart(2, '0')] = { ...q, used: false }; });
+    WEB_QUIZ.forEach((q, i) => { bank['w' + String(i + 1).padStart(2, '0')] = { ...q, used: false, order: (i + 1) * 10 }; });
     await be.set('quizBank', bank);
     draft.quizPick = []; draft.autoFor = null;
     toast(`忘年会クイズ${WEB_QUIZ.length}問を登録しました`, 'ok');
@@ -1207,7 +1263,7 @@ async function saveQuiz(e) {
   if (!text || choices.some(c => !c)) { toast('問題文と4つの選択肢をすべて入力してください', 'error'); return; }
   const id = editQuizId === 'new' ? 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) : editQuizId;
   try {
-    await be.set(`quizBank/${id}`, { text, choices, answer, note: note || null, game, used: !!D.quizBank?.[id]?.used });
+    await be.set(`quizBank/${id}`, { text, choices, answer, note: note || null, game, used: !!D.quizBank?.[id]?.used, order: D.quizBank?.[id]?.order ?? null });
     editQuizId = null;
     document.activeElement?.blur?.();
     toast('問題を保存しました', 'ok');
