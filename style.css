@@ -928,7 +928,7 @@ details.more > summary { font-size: 13px; padding: 2px 0; }
 [hidden] { display: none !important; }
 
 /* ---------- 最終チャンス演出（パチンコ風カットイン。js/ui.js playChance） ---------- */
-.chance { position: fixed; inset: 0; z-index: 145; overflow: hidden; pointer-events: none; background: #000; color: #fff; animation: chOut .5s ease-in 6s forwards; }
+.chance { position: fixed; inset: 0; z-index: 145; overflow: hidden; pointer-events: none; background: #000; color: #fff; animation: chOut .5s ease-in 7.6s forwards; }
 .ch-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 0 calc(11% + 126px + env(safe-area-inset-bottom)); animation: chShake .5s linear 1.32s; }
 .ch-rays { position: absolute; left: 50%; top: 50%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax; opacity: 0;
   background: repeating-conic-gradient(from 0deg, #e50012 0deg 9deg, #ffc400 9deg 18deg);
@@ -949,7 +949,8 @@ details.more > summary { font-size: 13px; padding: 2px 0; }
   background: linear-gradient(90deg, transparent, rgba(200, 0, 16, .94) 10%, rgba(200, 0, 16, .94) 90%, transparent); box-shadow: 0 0 0 2px #ffd34d inset;
   animation: chSub .35s cubic-bezier(.2, .9, .3, 1) 2.1s forwards; }
 .ch-sub small { display: block; font-family: var(--en); font-weight: 700; font-size: 14px; letter-spacing: .08em; color: #ffe27a; }
-.ch-sub b { display: block; font-weight: 900; font-size: min(8vw, 38px); white-space: nowrap; text-shadow: 0 2px 0 #6d0008; }
+.ch-sub b { display: block; font-weight: 900; font-size: min(6vw, 34px); white-space: nowrap; text-shadow: 0 2px 0 #6d0008; }
+.ch-sub em { display: block; font-style: normal; font-weight: 900; font-size: min(4.4vw, 22px); line-height: 1.4; margin-bottom: 4px; text-shadow: 0 2px 0 #6d0008; }
 .ch-pre { position: absolute; inset: 0; display: grid; place-items: center; background: #000; animation: chPre 1.3s forwards; }
 .ch-pre span { font-weight: 900; font-size: min(42vw, 260px); line-height: 1; color: #fff; text-shadow: 0 0 30px #ff2040; animation: blink .2s steps(1) infinite; }
 .ch-flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: chFlash 1.6s ease-out 1.3s; }

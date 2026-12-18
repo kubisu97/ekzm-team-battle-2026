@@ -1,10 +1,10 @@
 // 管理者（司会者）画面
-import { createBackend, errMsg } from './db.js?v=14';
-import * as L from './logic.js?v=14';
-import { sfx, isMuted, setMuted, wantAwake } from './fx.js?v=14';
-import { addDummies, endRehearsalUpdate, createDriver, isDummy } from './rehearsal.js?v=14';
-import { $, $$, esc, tvars, teamBadge, toast, scoreboardHTML, rosterHTML, head, gameTag, ICON, detailHTML, explainSlideHTML, explainName, CHANCE_MS } from './ui.js?v=14';
-import qrcode from './vendor/qrcode.mjs?v=14';
+import { createBackend, errMsg } from './db.js?v=15';
+import * as L from './logic.js?v=15';
+import { sfx, isMuted, setMuted, wantAwake } from './fx.js?v=15';
+import { addDummies, endRehearsalUpdate, createDriver, isDummy } from './rehearsal.js?v=15';
+import { $, $$, esc, tvars, teamBadge, toast, scoreboardHTML, rosterHTML, head, gameTag, ICON, detailHTML, explainSlideHTML, explainName } from './ui.js?v=15';
+import qrcode from './vendor/qrcode.mjs?v=15';
 
 const root = $('#admin');
 let be = null;
@@ -347,6 +347,7 @@ function phasePanel(st) {
     case 'running': return runningPanel(st);
     case 'judging': return judgingPanel(st);
     case 'results': return resultsPanel(st);
+    case 'mid': return midPanel(st);
     case 'final': return finalPanel(st);
     default: return lobbyPanel(st);
   }
@@ -577,7 +578,8 @@ function judgingPanel(st) {
 
 const plainText = h => String(h ?? '').replace(/<[^>]+>/g, '');
 /** 次が GAME 05（チーム対抗クイズ）の結果発表では、下から3つ目（ふつうは3位）を出すときに最終チャンス演出を割り込ませる。その発表の順番（0始まり）。なければ -1 */
-const chanceStepOf = (st, n) => (st.phase === 'results' && L.ROUND_GAMES[st.round] === L.SECRET_GAME && n >= 3 ? n - 3 : -1);
+/** 次が Final GAME（GAME 05）か。そのときは GAME 04 の結果のあとに「総合結果発表（5位〜3位）→ ラストチャンス演出」を挟む */
+const beforeSecret = st => L.ROUND_GAMES[st.round] === L.SECRET_GAME;
 /**
  * 司会者のペースで1つずつ発表する操作（ゲーム結果・総合結果で共通）。
  * seq は発表する順（下位から）。ボタンを押すたびに、全員のスマホに次の1つが出る（1位の前はドラムロールが長め）。
@@ -588,7 +590,7 @@ function revealCtl(st, seq, { label, line, item }) {
   const done = step >= n;
   const next = seq[step];
   const isLast = step === n - 1;
-  const withChance = step === chanceStepOf(st, n);
+  const withChance = false;
   return `<div class="rv-ctl">
     <ol class="rv-admin">${seq.map((x, i) => `<li class="${i < step ? 'done' : i === step ? 'next' : ''}" style="${tvars(x.team)}">
       <span class="rk">${esc(label(x))}</span>${teamBadge(x.team)}<span class="who">${item(x)}</span>
@@ -614,11 +616,32 @@ function resultsPanel(st) {
       item: x => `${esc(x.name)} <small class="muted">${detailHTML(x.detail)}</small> <b>+${x.pts}</b>`,
       line: (x, isLast) => [isLast ? '第1位は……' : `${x.rank ? `第${x.rank}位` : '記録なし'}は……`, `${x.team}チーム ${x.name}さん！ ${plainText(x.detail)}、${x.pts}点獲得です！`],
     }) : '<p>結果データがありません</p>'}
-    ${r && done ? mcHTML([`おめでとうございます！ 第${st.round}ゲームの1位は${L.orderRows(r.rows).filter(x => x.rank === 1).map(x => `${x.team}チーム ${x.name}さん`).join('、')}でした！`, (() => { const top = L.overallRanking(L.computeTotals(D.results, D.adjust)).filter(x => x.rank === 1).map(x => x.team + 'チーム').join('・'); return `ここまでの総合1位は ${top} です。スマホに総合順位も出ています。`; })(), last ? 'それでは、いよいよ総合結果の発表です！' : '続いて、次のゲームにいきましょう！'], last ? '次は総合結果発表です。' : '次のゲームへ進むと、全員のスマホに次のゲームの説明が出ます。説明が終わったら代表者決めです。') : ''}
-    ${L.ROUND_GAMES[st.round] === 'tquiz' ? `<div class="chance-ctl"><button class="btn btn-chance btn-xl" data-act="chance">「最終チャンス！！！」演出を出す</button>
-      <p class="fine">3位を発表するときに自動で入ります。もう一度出したいときはこのボタンで（約6秒・GAME 05・正解1問 ${L.tquizPtsOf(D.config)}点の案内つき・何度でも）。</p></div>` : ''}
-    <button class="btn ${done ? 'btn-primary' : 'btn-ghost'} btn-xl" data-act="${last ? 'final' : 'next'}">${last ? '総合結果発表へ' : `次のゲームへ（GAME ${st.round + 1}）`} <span class="arr">→</span></button>
+    ${r && done ? mcHTML([`おめでとうございます！ 第${st.round}ゲームの1位は${L.orderRows(r.rows).filter(x => x.rank === 1).map(x => `${x.team}チーム ${x.name}さん`).join('、')}でした！`, beforeSecret(st) ? 'それでは、総合結果の発表です！' : (() => { const top = L.overallRanking(L.computeTotals(D.results, D.adjust)).filter(x => x.rank === 1).map(x => x.team + 'チーム').join('・'); return `ここまでの総合1位は ${top} です。スマホに総合順位も出ています。`; })(), ...(beforeSecret(st) ? [] : [last ? 'それでは、いよいよ総合結果の発表です！' : '続いて、次のゲームにいきましょう！'])], beforeSecret(st) ? '次は「総合結果発表」。5位・4位・3位まで出したところで、ラストチャンス演出が入ります。' : last ? '次は総合結果発表です。' : '次のゲームへ進むと、全員のスマホに次のゲームの説明が出ます。説明が終わったら代表者決めです。') : ''}
+    <button class="btn ${done ? 'btn-primary' : 'btn-ghost'} btn-xl" data-act="${last ? 'final' : beforeSecret(st) ? 'mid' : 'next'}">${last || beforeSecret(st) ? '総合結果発表へ' : `次のゲームへ（GAME ${st.round + 1}）`} <span class="arr">→</span></button>
     <div class="row gap"><button class="btn btn-ghost" data-act="replay">発表を最初からやり直す</button><button class="btn btn-ghost" data-tab="score">得点を修正する</button></div>
+  </section>
+  ${scoreboardHTML(D.results, D.adjust)}`;
+}
+
+/** GAME 04 のあとの総合結果発表：5位・4位・3位だけ出し、3位のあとにラストチャンス演出 → Final GAME へ */
+function midPanel(st) {
+  const all = L.overallRanking(L.computeTotals(D.results, D.adjust)).reverse();
+  const seq = all.slice(0, L.MID_REVEAL);
+  const step = Math.min(seq.length, Number(st.revealStep ?? 0));
+  const done = step >= seq.length;
+  const chanced = Number(st.chance?.at) > 0;
+  return `<section class="card">${head('Standings', done ? '総合結果発表（3位まで出しました）' : '総合結果発表：5位から3位まで', `<span class="chip ${done ? 'ok' : 'warn'}">${step} / ${seq.length}</span>`)}
+    <p class="step-desc">全員のスマホに「総合結果発表」の画面が出ています（参加者には、これで全ゲームが終わったように見えています）。5位・4位・3位と出すと、3位のあと約3秒で全員のスマホに「！？」→ ラストチャンス演出が入ります。2位・1位は伏せたままです。</p>
+    ${step === 0 ? mcHTML(['それでは、総合結果の発表です！', '現時点での順位を、5位から発表します。'], '') : ''}
+    ${revealCtl(st, seq, {
+      label: x => `第${x.rank}位`,
+      item: x => `${esc(x.team)}チーム <b>${x.pts}pt</b>`,
+      line: x => [`第${x.rank}位は……`, `${x.team}チーム、${x.pts}点です！`],
+    })}
+    ${done ? mcHTML(['……！？', 'なんと、ここでラストチャンス！', 'チーム全員で協力して1位を目指そう！ Final GAME は「エクザムにまつわるクイズ」です！'], chanced ? 'スマホに演出が出ています。終わったら下の「Final GAME へ」。' : 'まだ演出が出ていません。下の赤いボタンで出してください。') : ''}
+    ${done ? `<button class="btn btn-chance btn-xl" data-act="chance">「！？ ラストチャンス」演出を${chanced ? 'もう一度' : ''}出す</button>` : ''}
+    <button class="btn ${done ? 'btn-primary' : 'btn-ghost'} btn-xl" data-act="next">Final GAME へ（GAME ${st.round + 1}） <span class="arr">→</span></button>
+    <div class="row gap"><button class="btn btn-ghost" data-act="replay">発表を最初からやり直す</button><button class="btn btn-ghost" data-act="backResults">GAME ${st.round} の結果に戻す</button></div>
   </section>
   ${scoreboardHTML(D.results, D.adjust)}`;
 }
@@ -1037,23 +1060,23 @@ const ACTIONS = {
   /** 次の順位を全員のスマホに出す（ドラムロールのあと。1位は長め） */
   async revealNext() {
     const st = D.state;
-    const n = st.phase === 'final' ? L.TEAMS.length : Object.keys(D.results?.['r' + st.round]?.rows || {}).length;
+    const n = st.phase === 'mid' ? Math.min(L.MID_REVEAL, L.TEAMS.length) : st.phase === 'final' ? L.TEAMS.length : Object.keys(D.results?.['r' + st.round]?.rows || {}).length;
     const cur = Math.min(n, Number(st.revealStep ?? n));
     if (cur >= n) return;
     const step = cur + 1;
-    if (cur === chanceStepOf(st, n)) {
-      // 最終チャンス演出 → 終わったら短いドラムロールでこの順位を出す
-      const at = be.serverNow() + 700;
-      await be.update({ 'state/chance': { at }, 'state/revealStep': step, 'state/revealShowAt': at + CHANCE_MS + 1500, 'state/updatedAt': be.TS });
+    if (st.phase === 'mid' && step === n) {
+      // 3位を出して、約3秒後に「！？」→ ラストチャンス演出
+      const showAt = be.serverNow() + 1300;
+      await be.update({ 'state/revealStep': step, 'state/revealShowAt': showAt, 'state/chance': { at: showAt + 3000 }, 'state/updatedAt': be.TS });
       return;
     }
     await be.update({ 'state/revealStep': step, 'state/revealShowAt': be.serverNow() + (step === n ? 2600 : 1300), 'state/updatedAt': be.TS });
   },
   /** 最終チャンス演出を全員のスマホに出す（少し先の時刻を合図にして、全員ほぼ同時に始まるようにする） */
   async chance() {
-    if (D.state?.phase !== 'results') throw new Error('最終チャンス演出は結果発表中だけ出せます');
+    if (!['mid', 'results'].includes(D.state?.phase)) throw new Error('ラストチャンス演出は総合結果発表中だけ出せます');
     await be.update({ 'state/chance': { at: be.serverNow() + 700 }, 'state/updatedAt': be.TS });
-    toast('全員のスマホに「最終チャンス！！！」を出しました', 'ok');
+    toast('全員のスマホに「！？ ラストチャンス」演出を出しました', 'ok');
   },
   async revealAll() { await be.update({ 'state/revealStep': 99, 'state/revealShowAt': be.serverNow() + 300, 'state/updatedAt': be.TS }); },
   async next() {
@@ -1072,6 +1095,11 @@ const ACTIONS = {
   async final() {
     if (!confirm('総合結果の発表に進みますか？（全員のスマホが総合結果の画面になります。順位はボタンで1つずつ出します）')) return;
     await be.update({ 'state/phase': 'final', 'state/revealAt': be.serverNow() + 1500, 'state/revealStep': 0, 'state/revealShowAt': 0, 'state/awards': null, 'state/updatedAt': be.TS });
+  },
+  /** GAME 04 のあとの総合結果発表へ（5位〜3位 → ラストチャンス） */
+  async mid() {
+    await be.update({ 'state/phase': 'mid', 'state/revealAt': be.serverNow() + 1200, 'state/revealStep': 0, 'state/revealShowAt': 0, 'state/chance': null, 'state/updatedAt': be.TS });
+    window.scrollTo(0, 0);
   },
   async backResults() { await be.update({ 'state/phase': 'results', 'state/revealAt': 0, 'state/revealStep': 99, 'state/updatedAt': be.TS }); },
   async redo() {

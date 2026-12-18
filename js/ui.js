@@ -1,6 +1,6 @@
 // 参加者画面・管理画面で共通の表示部品
-import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, TOTAL_ROUNDS, TQUIZ_PTS_DEFAULT, SECRET_GAME, orderRows, computeTotals, overallRanking } from './logic.js?v=14';
-import { sfx, confetti, vibrate } from './fx.js?v=14';
+import { TEAMS, TEAM_INFO, GAMES, OVERVIEW, POINTS, ROUND_GAMES, DEFAULT_MULT, TOTAL_ROUNDS, TQUIZ_PTS_DEFAULT, SECRET_GAME, orderRows, computeTotals, overallRanking } from './logic.js?v=15';
+import { sfx, confetti, vibrate } from './fx.js?v=15';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -86,7 +86,7 @@ export function howtoHTML(key, { mult = 1, role = 'all', open = false, tquizPts 
 /** ゲームの進み具合 */
 export function progressHTML(round, phase) {
   return `<div class="progress" aria-label="${shownRounds}ゲーム中${round}ゲーム目"><em>GAME</em>${Array.from({ length: shownRounds }, (_, i) => i + 1).map(n => {
-    const cls = n < round || (n === round && (phase === 'results' || phase === 'final')) ? 'done' : n === round ? 'cur' : '';
+    const cls = n < round || (n === round && (phase === 'results' || phase === 'mid' || phase === 'final')) ? 'done' : n === round ? 'cur' : '';
     return `<span class="${cls}">${n}</span>`;
   }).join('')}</div>`;
 }
@@ -254,7 +254,7 @@ function stepReveal(host, { be, items, onEach, onDone }) {
 }
 
 /** ラウンド結果の発表（司会者が「次を発表」を押すたびに、5位から1つずつ全員のスマホに出る） */
-export function mountRoundReveal(host, { be, result, round, results, adjust, me = null, step = 0, showAt = 0 }) {
+export function mountRoundReveal(host, { be, result, round, results, adjust, me = null, step = 0, showAt = 0, hideTotals = false }) {
   const game = GAMES[result.game] || {};
   const rows = orderRows(result.rows);
   const seq = [...rows].reverse(); // 下位から発表
@@ -280,21 +280,21 @@ export function mountRoundReveal(host, { be, result, round, results, adjust, me 
       if (isLast) { sfx.fanfare(); confetti(3500, [TEAM_INFO[seq[i].team].color, '#112850', '#f5c842', '#ffffff']); vibrate([60, 40, 120]); }
       else sfx.reveal();
     },
-    onDone(done) { after.innerHTML = done ? `<section class="card slim">${rankStripHTML(results, adjust, { me, title: `第${round}ゲーム終了時点の総合順位` })}</section>` : ''; },
+    onDone(done) { after.innerHTML = done && !hideTotals ? `<section class="card slim">${rankStripHTML(results, adjust, { me, title: `第${round}ゲーム終了時点の総合順位` })}</section>` : ''; },
   });
   ctl.update(step, showAt);
   return ctl;
 }
 
 /** 総合結果発表（司会者が「次を発表」を押すたびに5位から1つずつ。1位のあとに優勝チームを大きく） */
-export function mountFinalReveal(host, { be, results, adjust, members = {}, me = null, step = 0, showAt = 0 }) {
+export function mountFinalReveal(host, { be, results, adjust, members = {}, me = null, step = 0, showAt = 0, mid = false }) {
   const totals = computeTotals(results, adjust);
   const ranking = overallRanking(totals);
   const seq = [...ranking].reverse();
   const champs = ranking.filter(r => r.rank === 1);
   const memberNames = t => { const ns = Object.values(members || {}).filter(m => m.team === t).map(m => m.name); return ns.map((n, i) => `<span class="seg">${esc(n)}${i < ns.length - 1 ? '・' : ''}</span>`).join(''); };
   host.innerHTML = `<section class="card final-card">
-      <div class="reveal-title"><span class="label">Final Result</span><h2>総合結果発表</h2><p class="fine">${TOTAL_ROUNDS}ゲームの合計点で、5位から順に発表します。</p></div>
+      <div class="reveal-title"><span class="label">Final Result</span><h2>総合結果発表</h2><p class="fine">${mid ? Object.keys(results || {}).length : TOTAL_ROUNDS}ゲームの合計点で、5位から順に発表します。</p></div>
       <p class="reveal-wait">司会者の発表を待っています<span class="wait-dots"><i></i><i></i><i></i></span></p>
       <ol class="reveal-list final">${seq.map(r => `
         <li class="reveal-item ${r.rank === 1 ? 'first' : ''} ${me === r.team ? 'me' : ''}" style="${tvars(r.team)}">
@@ -331,9 +331,9 @@ export function mountFinalReveal(host, { be, results, adjust, members = {}, me =
  * 1.5秒：Pちゃんが下から飛び出して、2.6秒にくるっと回り、そのあとは跳ねながら左右に揺れる
  * sub は1行ずつの配列（行の途中で折り返さないように）
  */
-export const CHANCE_MS = 6600;
-export const CHANCE_IMG = 'img/pchan.png?v=14'; // 会社のマスコット Pちゃん
-export function playChance({ note = '', sub = [] } = {}) {
+export const CHANCE_MS = 8200;
+export const CHANCE_IMG = 'img/pchan.png?v=15'; // 会社のマスコット Pちゃん
+export function playChance({ note = '', sub = [], lead = '', head1 = 'ラスト' } = {}) {
   const lines = [].concat(sub).filter(Boolean);
   document.querySelector('.chance')?.remove();
   const el = document.createElement('div');
@@ -341,9 +341,9 @@ export function playChance({ note = '', sub = [] } = {}) {
   el.setAttribute('role', 'alert');
   el.innerHTML = `<div class="ch-stage">
       <div class="ch-rays"></div><div class="ch-rays ch-rainbow"></div><div class="ch-glow"></div>
-      <div class="ch-main" aria-label="最終チャンス！！！"><b class="ch-l1">最終</b><b class="ch-l2">チャンス</b><b class="ch-l3">！！！</b></div>
+      <div class="ch-main" aria-label="${esc(head1)}チャンス！！！"><b class="ch-l1">${esc(head1)}</b><b class="ch-l2">チャンス</b><b class="ch-l3">！！！</b></div>
       <div class="ch-pchan"><img src="${CHANCE_IMG}" alt="Pちゃん"></div>
-      ${lines.length || note ? `<div class="ch-sub">${note ? `<small>${esc(note)}</small>` : ''}${lines.map(l => `<b>${esc(l)}</b>`).join('')}</div>` : ''}
+      ${lines.length || note || lead ? `<div class="ch-sub">${lead ? `<em>${esc(lead)}</em>` : ''}${note ? `<small>${esc(note)}</small>` : ''}${lines.map(l => `<b>${esc(l)}</b>`).join('')}</div>` : ''}
     </div>
     <div class="ch-pre"><span>！？</span></div><div class="ch-flash"></div>`;
   document.body.appendChild(el);

@@ -188,6 +188,10 @@ export const isEntryWait = config => !!(config?.preOpen && !config?.regOpen);
 export const SECRET_GAME = 'tquiz';
 /** 参加者に見せるゲームの数（伏せている間は4） */
 export const visibleRoundsOf = st => (isSecretHidden(st) ? TOTAL_ROUNDS - 1 : TOTAL_ROUNDS);
+/** GAME 04 のあとの「総合結果発表」で出す数（5位〜3位）。2位・1位は伏せたまま、ラストチャンス演出 → Final GAME へ */
+export const MID_REVEAL = 3;
+/** いまが GAME 05（Final GAME）の直前・最中か（総合の点数を見せない） */
+export const isBeforeSecretEnd = st => Number(st?.round) === ROUND_GAMES.indexOf(SECRET_GAME) + 1 && st?.phase !== 'final';
 export const isSecretHidden = st => !(Number(st?.round) >= ROUND_GAMES.indexOf(SECRET_GAME) + 1 || Number(st?.chance?.at) > 0);
 const plain = h => String(h).replace(/<[^>]+>/g, '');
 
@@ -365,7 +369,7 @@ export function computeAwards({ results = {}, cheer = {}, members = {}, award2 =
 }
 
 export const PHASE_LABEL = {
-  lobby: '待機中', ready: '代表者発表', running: '対戦中', judging: '集計中', results: '結果発表', final: '総合結果',
+  lobby: '待機中', ready: '代表者発表', running: '対戦中', judging: '集計中', results: '結果発表', mid: '総合結果（途中）', final: '総合結果',
 };
 
 /** 競技順位（同記録は同順位、次の順位は人数分飛ばす：1,1,3） */

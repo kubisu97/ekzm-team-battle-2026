@@ -1,14 +1,14 @@
 // 参加者・観戦画面
-import { createBackend, errMsg } from './db.js?v=14';
-import * as L from './logic.js?v=14';
-import { joinTeam, submitResult, markProg, sendLive, startPresence } from './actions.js?v=14';
-import { sfx, vibrate, flash, wantAwake, isMuted, setMuted, confetti } from './fx.js?v=14';
+import { createBackend, errMsg } from './db.js?v=15';
+import * as L from './logic.js?v=15';
+import { joinTeam, submitResult, markProg, sendLive, startPresence } from './actions.js?v=15';
+import { sfx, vibrate, flash, wantAwake, isMuted, setMuted, confetti } from './fx.js?v=15';
 import {
   $, esc, tvars, teamBadge, toast, perfAt, waitUntil, countdownOverlay,
   scoreboardHTML, mountRoundReveal, mountFinalReveal, rosterHTML, teamStripHTML, rankStripHTML,
   head, gameTag, cubeSVG, ICON, howtoHTML, pointsHTML, openHelp, progressHTML, nowHTML,
   explainSlideHTML, explainName, playChance, CHANCE_IMG, setShownRounds,
-} from './ui.js?v=14';
+} from './ui.js?v=15';
 
 const params = new URLSearchParams(location.search);
 const slotParam = (params.get('p') || '').replace(/[^\w-]/g, '').slice(0, 12);
@@ -122,6 +122,7 @@ function computeKey() {
       return `run|${st.runId}|${isRep() ? 'rep' : 'spec'}|${st.game}`;
     case 'judging': return `judging|${st.runId}`;
     case 'results': return S.results?.['r' + st.round] ? `results|${st.round}|${st.revealAt}` : 'judging|wait';
+    case 'mid': return `mid|${st.revealAt}`;
     case 'final': return `final|${st.revealAt}`;
     default: return `lobby|${st.round}`;
   }
@@ -310,7 +311,7 @@ function stopChance() { clearTimeout(chanceTimer); chanceStop?.(); chanceStop = 
 function paintChance() {
   const st = S.state;
   const at = Number(st?.chance?.at) || 0;
-  if (!(at && me() && st.phase === 'results')) { if (chanceSeen !== null) { stopChance(); chanceSeen = null; } return; }
+  if (!(at && me() && (st.phase === 'mid' || st.phase === 'results'))) { if (chanceSeen !== null) { stopChance(); chanceSeen = null; } return; }
   if (chanceSeen === at) return;
   chanceSeen = at;
   stopChance();
@@ -318,10 +319,9 @@ function paintChance() {
   if (delay < -2500) return; // あとから開いた・再読み込みした人には出さない
   const next = L.ROUND_GAMES[st.round]; // 次のゲーム（round は 1 始まり）
   const g = next && L.GAMES[next];
-  const opts = {
-    note: g ? `GAME ${g.num} ${g.title}` : '',
-    sub: next === 'tquiz' ? [`正解1問 ${L.tquizPtsOf(S.config) * (L.DEFAULT_MULT[st.round] || 1)}点！`, '大逆転あるぞ！'] : ['大逆転あるぞ！'],
-  };
+  const opts = next === L.SECRET_GAME
+    ? { lead: 'チーム全員で協力して1位を目指そう！！！', note: 'FINAL GAME', sub: ['エクザムにまつわるクイズ！！！'] }
+    : { note: g ? `GAME ${g.num} ${g.title}` : '', sub: ['大逆転あるぞ！'] };
   const go = () => { chanceStop = playChance(opts); };
   if (delay > 30) chanceTimer = setTimeout(go, delay); else go();
 }
@@ -447,6 +447,7 @@ function mount(key) {
     kind === 'run' ? (isRep() ? mountRep() : mountSpectator()) :
     kind === 'judging' ? mountJudging() :
     kind === 'results' ? mountResults() :
+    kind === 'mid' ? mountFinal({ mid: true }) :
     kind === 'final' ? mountFinal() : simple(loadingHTML('…'));
   view.ctl = ctl;
 }
@@ -615,11 +616,12 @@ function mountLobby() {
         </section>`;
     }
     const totals = hasResults ? L.computeTotals(S.results, S.adjust) : {};
+    const hideTot = L.isBeforeSecretEnd(S.state);
     $('#lobbyTeams').innerHTML = teamStripHTML(L.TEAMS.map(t => {
       const u = pick[t];
       const ok = u && S.members?.[u]?.team === t;
-      return { t, top: ok ? '決定' : '相談中', sub: hasResults ? `${totals[t] || 0}pt` : '', cls: ok ? 'ok' : 'wait' };
-    }), { me: team, title: `代表者 ${decided}/5 チーム決定${hasResults ? '<span>下の数字は合計点</span>' : ''}` });
+      return { t, top: ok ? '決定' : '相談中', sub: hasResults && !hideTot ? `${totals[t] || 0}pt` : '', cls: ok ? 'ok' : 'wait' };
+    }), { me: team, title: `代表者 ${decided}/5 チーム決定${hasResults && !hideTot ? '<span>下の数字は合計点</span>' : ''}` });
     $('#pickBtn')?.addEventListener('click', async () => {
       if (played && unusedMates.length && !confirm(`あなたはもう代表者を経験しています。まだ代表者になっていない人（${unusedMates.map(x => x.name).join('・')}）がいますが、それでも参加しますか？`)) return;
       busy = true; paint();
@@ -1323,7 +1325,7 @@ function mountJudging() {
   app.innerHTML = `<section class="card center judging white">${cubeSVG()}<span class="drum">COUNTING</span><h2>集計中です</h2><p>全チームの記録を集計しています。<br>結果はみんなのスマホで同時に発表されます。</p><div class="wait-dots"><i></i><i></i><i></i></div></section>
     <div id="jScore"></div>`;
   sfx.drum(1.5);
-  const paint = () => { $('#jScore').innerHTML = Object.keys(S.results || {}).length ? `<section class="card slim">${rankStripHTML(S.results, S.adjust, { me: me()?.team, title: '今回のゲーム前の総合順位' })}</section>` : ''; };
+  const paint = () => { $('#jScore').innerHTML = Object.keys(S.results || {}).length && !L.isBeforeSecretEnd(S.state) ? `<section class="card slim">${rankStripHTML(S.results, S.adjust, { me: me()?.team, title: '今回のゲーム前の総合順位' })}</section>` : ''; };
   paint();
   return { update: paint };
 }
@@ -1332,14 +1334,15 @@ function mountResults() {
   const st = S.state;
   app.innerHTML = '<div id="rv"></div>';
   // 司会者が「次を発表」を押すたびに1つずつ出る（revealStep が無い古いデータは全部出す）
-  const ctl = mountRoundReveal($('#rv'), { be, result: S.results['r' + st.round], round: st.round, results: S.results, adjust: S.adjust, me: me()?.team, step: st.revealStep ?? 99, showAt: st.revealShowAt });
+  const ctl = mountRoundReveal($('#rv'), { be, result: S.results['r' + st.round], round: st.round, results: S.results, adjust: S.adjust, me: me()?.team, step: st.revealStep ?? 99, showAt: st.revealShowAt, hideTotals: L.ROUND_GAMES[st.round] === L.SECRET_GAME });
   return { update: () => ctl.update(S.state.revealStep ?? 99, S.state.revealShowAt), destroy: () => ctl.destroy() };
 }
 
-function mountFinal() {
+function mountFinal({ mid = false } = {}) {
   const st = S.state;
   app.innerHTML = '<div id="fv"></div>';
-  const ctl = mountFinalReveal($('#fv'), { be, results: S.results, adjust: S.adjust, members: S.members, me: me()?.team, step: st.revealStep ?? 99, showAt: st.revealShowAt });
+  // mid：GAME 04 のあとの総合結果発表（5位〜3位まで。2位・1位は伏せたままラストチャンスへ）
+  const ctl = mountFinalReveal($('#fv'), { be, results: S.results, adjust: S.adjust, members: S.members, me: me()?.team, step: st.revealStep ?? 99, showAt: st.revealShowAt, mid });
   return { update: () => ctl.update(S.state.revealStep ?? 99, S.state.revealShowAt), destroy: () => ctl.destroy() };
 }
 

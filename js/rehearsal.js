@@ -1,7 +1,7 @@
 // リハーサルモード：管理画面だけで「ダミー参加者」を動かし、1人でも本番と同じ流れを試せるようにする。
 // ダミーは参加者アカウントを作らず、管理者の権限で書き込む（uid が 'rh_' で始まるものがダミー）。
 // ダミーを動かすのは、リハーサルを開始した管理画面（開いている間だけ動く）。
-import * as L from './logic.js?v=14';
+import * as L from './logic.js?v=15';
 
 export const isDummy = uid => String(uid || '').startsWith('rh_');
 export const RH_PREFIX = 'rh_';
